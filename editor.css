@@ -88,7 +88,7 @@ html:not(.pe-on) .pe-hid{display:none!important}
 .pe-bar .sep{width:1px;height:34px;background:#ffffff33;margin:0 2px;flex:none}
 .pe-bar .saved{font-size:11px;opacity:0;transition:opacity .3s;padding:0 4px;white-space:nowrap}
 .pe-bar .saved.show{opacity:.9}
-.pe-on .wrap{padding-bottom:110px}
+.pe-on main#view{padding-bottom:110px}
 .pe-menu{position:fixed;z-index:1001;background:var(--card,#fff);color:var(--ink,#13201f);border:3px solid #13201f;border-radius:14px;box-shadow:5px 5px 0 #13201f;padding:8px;display:grid;gap:4px;min-width:200px;font:800 15px Nunito,system-ui,sans-serif}
 .pe-menu[hidden]{display:none}
 .pe-menu button{border:0;background:transparent;color:inherit;text-align:left;border-radius:8px;padding:9px 10px;font:inherit;display:flex;gap:8px;align-items:center}
@@ -159,7 +159,6 @@ html:not(.pe-on) .pe-hid{display:none!important}
 .pe-h[data-h="n"]{top:0}.pe-h[data-h="s"]{top:100%}
 .pe-h[data-h="e"],.pe-h[data-h="w"]{top:50%;width:12px;height:28px;border-radius:7px;margin:-14px 0 0 -6px;cursor:ew-resize}
 .pe-h[data-h="e"]{left:100%}.pe-h[data-h="w"]{left:0}
-.pe-sel.txt .pe-h[data-h="n"],.pe-sel.txt .pe-h[data-h="s"]{display:none!important}
 .pe-h[data-h="rot"]{top:calc(100% + 34px)}
 
 /* snapping guides + layout grid */
@@ -174,8 +173,11 @@ html:not(.pe-on) .pe-gridov{display:none}
 /* deleted page parts: gone, even while editing, unless "Show deleted parts" is on */
 html:not(.pe-showdel) .pe-del{display:none!important}
 .pe-showdel .pe-del{opacity:.35;outline:2px dashed #d93a2b;outline-offset:2px}
+.pe-pb .pe-b svg{width:16px;height:16px}
+.pe-menu .pe-note{font-size:12px;opacity:.7}
 
 /* SchoolHub: Edit page button sits in the header */
 #crumbs{display:flex;align-items:center}
-#crumbs .pe-toggle{border:1.5px solid #ffffff55;background:#ffffff1c;color:#fff;border-radius:12px;padding:6px 12px;min-height:40px;font-weight:600;cursor:pointer}
+#crumbs .pe-toggle{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #ffffff55;background:#ffffff1c;color:#fff;border-radius:12px;padding:6px 12px;min-height:40px;font-weight:600;cursor:pointer}
 #crumbs .pe-toggle[aria-pressed="true"]{background:#ff4fa3;color:#fff;border-color:#fff}
+#crumbs .pe-toggle svg{width:18px;height:18px;flex:none}
