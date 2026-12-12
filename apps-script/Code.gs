@@ -380,7 +380,7 @@ function startHere() {
     const g = TAB_GUIDE_[t], n = TAB_NAMES[t];
     add([tabLink(n), 'Each row is ' + g.row + '.', ''], 'tabh');
     add(['Column', 'What it means', 'Example'], 'th');
-    Object.keys(g.cols).forEach(c => { const v = g.cols[c]; add([c, v[0], v[1] === 'never change' ? 'Do not change' : v[1]], v[1] === 'never change' ? 'colno' : 'col'); });
+    Object.keys(g.cols).forEach(c => { const v = g.cols[c]; add([c, v[0].replace(' ' + TIME_NOTE, ' (a time number: see How to read the tabs above).'), v[1] === 'never change' ? 'Do not change' : v[1]], v[1] === 'never change' ? 'colno' : 'col'); });
     add([''], 'gap');
   });
   add([tabLink('Settings'), 'Settings, row by row. Each row is one school setting (key, then value). Change these on the site.', ''], 'tabh');
@@ -411,6 +411,8 @@ function startHere() {
 
   if (sh.getMaxRows() < rows.length + 2) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 2 - sh.getMaxRows());
   if (sh.getMaxColumns() < 3) sh.insertColumnsAfter(sh.getMaxColumns(), 3 - sh.getMaxColumns());
+  sh.getRange(1, 1, rows.length, 3).setHorizontalAlignment('left');
+  sh.getRange(1, 3, rows.length, 1).setNumberFormat('@');   // examples stay as typed (no formulas in column C)
   sh.getRange(1, 1, rows.length, 3).setValues(rows);
   sh.setColumnWidth(1, 300); sh.setColumnWidth(2, 360); sh.setColumnWidth(3, 460);
   const extraC = sh.getMaxColumns() - 3; if (extraC > 0) sh.deleteColumns(4, extraC);
