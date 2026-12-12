@@ -36,6 +36,7 @@ var SH_STAFF = ['admin', 'lead', 'teacher', 'staff'];
 
 /* Features a school can turn on or off (Admin, Features). */
 var SH_FEATURES = [
+  ['start', 'Start here page', 'A welcome page for new staff and families: first steps, where everything is, key links, who to ask and an FAQ. New people land here first.'],
   ['publicSite', 'Public school page', 'The page anyone sees before signing in: about, announcements, calendar, contact.'],
   ['staffFeed', 'Staff feed', 'Posts, photos and replies only staff can see.'],
   ['familyFeed', 'Family feed', 'School and classroom posts that signed-in families can read, react to and reply to.'],
@@ -76,7 +77,7 @@ function shDefaults() {
     about: 'Tell families about your school here. Admins can tap this text to change it.',
     contact: { address: '123 School Street', phone: '(555) 555-0100', email: 'office@yourschool.org', hours: 'Mon–Fri 7:30–3:30' },
     roleNames: { admin: 'Admin', lead: 'Classroom Lead', teacher: 'Teacher', staff: 'Support Staff', family: 'Family' },
-    features: { publicSite: true, staffFeed: true, familyFeed: true, letters: true, pages: true, groups: true, messages: true, tools: true, calendar: true, news: true, directory: true, spaces: true },
+    features: { start: true, publicSite: true, staffFeed: true, familyFeed: true, letters: true, pages: true, groups: true, messages: true, tools: true, calendar: true, news: true, directory: true, spaces: true },
     perms: {
       admin:   { postStaff: true, postFamily: true, approve: true, people: true, rooms: true, events: true, news: true, toolsEdit: true, spaces: true, pages: true, settings: true },
       lead:    { postStaff: true, postFamily: true, approve: true, people: true, rooms: false, events: true, news: true, toolsEdit: false, spaces: true, settings: false },
@@ -96,8 +97,48 @@ function shDefaults() {
     dash: {
       staff: ['today', 'news', 'approvals', 'inbox', 'tools', 'calendar', 'feed', 'letters', 'note'],
       family: ['today', 'news', 'feed', 'calendar', 'inbox', 'tools']
+    },
+    start: {
+      staffWelcome: 'Welcome to the team! Everything you need for school lives here: your dash, the staff feed, messages with families, the calendar and our tools. Work through the first steps below, then use this page any time you need a link or an answer.',
+      familyWelcome: 'Welcome! This is where you will find news from school and your child\'s classroom, message your child\'s team and see what is coming up. Start with the first steps below. You can come back to this page any time.',
+      steps: [],
+      links: [],
+      faq: [
+        { id: 'f1', aud: 'all', q: 'I forgot my PIN. What do I do?', a: 'Ask the office or an admin for a new one-time PIN. Sign in with your email and that PIN, then pick a new PIN. After five wrong tries your account locks for 15 minutes, so wait and try again.' },
+        { id: 'f2', aud: 'all', q: 'How do I put this site on my phone\'s home screen?', a: 'iPhone: open the site in Safari, tap the Share button, then Add to Home Screen. Android: open it in Chrome, tap the three dots, then Add to Home screen. It then opens like an app.' },
+        { id: 'f3', aud: 'all', q: 'How long do I stay signed in?', a: '30 days on each phone or computer. On a shared computer, tap Sign out at the top when you are done.' },
+        { id: 'f4', aud: 'staff', q: 'Who can see what I post?', a: 'Staff Feed posts are only for staff. Family Feed posts go to the families in the classroom you pick, or every family if you pick Whole school. Group posts are only for that group.' },
+        { id: 'f5', aud: 'staff', q: 'Why does my post say it is waiting?', a: 'Your school asks an approver to check some posts first. Everyone sees it as soon as it is approved.' },
+        { id: 'f6', aud: 'staff', q: 'How do I change what is on my dash?', a: 'Drag the dots on a card to move it. Tap the small x to hide it. Hidden cards wait at the bottom of the dash so you can add them back. It saves for your phone and computer.' },
+        { id: 'f7', aud: 'staff', q: 'How do I book a room or shared space?', a: 'Open Spaces, tap an empty time and fill in the request. An approver says yes or no, and you will see it on the grid.' },
+        { id: 'f8', aud: 'staff', q: 'Some tools say they use their own sign-in. Why?', a: 'Tools that hold student data live in the school\'s own Google account and ask you to sign in there. Ask an admin if you need access to one.' },
+        { id: 'f9', aud: 'staff', q: 'Who do I ask for help?', a: 'Start with your classroom lead. For accounts, PINs, classrooms and school settings, ask an admin.' },
+        { id: 'f10', aud: 'family', q: 'Who can see my child\'s information?', a: 'Only the staff who work with your child and the school\'s admins. Other families never see your details or your messages.' },
+        { id: 'f11', aud: 'family', q: 'How do I reach my child\'s teacher?', a: 'Open Messages and write to your child\'s classroom. Every staff member on that classroom team can read it and answer.' },
+        { id: 'f12', aud: 'family', q: 'What will I see in Class News?', a: 'Posts for the whole school and for your child\'s classroom. You can react and reply to them.' },
+        { id: 'f13', aud: 'family', q: 'Can another family member get an account?', a: 'Yes. They tap \'New here? Ask for an account\' on the school page, or ask the office to add them.' }
+      ]
     }
   };
+}
+
+/* The Start here page: welcome text, extra first steps, key links and FAQ. Each item is for 'all', 'staff' or 'family'. */
+function shCleanStart_(s) {
+  var d = shDefaults().start; s = s && typeof s === 'object' ? s : {};
+  var aud = function (a) { return ['all', 'staff', 'family'].indexOf(a) > -1 ? a : 'all'; };
+  var url = function (u) { u = shStr_(u, 500).trim(); return /^https?:\/\//i.test(u) ? u : ''; };
+  var list = function (a, f) { return Array.isArray(a) ? a.slice(0, 100).map(function (x, i) { x = x && typeof x === 'object' ? x : {}; var o = f(x); o.id = shStr_(x.id, 60) || ('i' + i); o.aud = aud(x.aud); return o; }) : []; };
+  return {
+    staffWelcome: shStr_(s.staffWelcome != null ? s.staffWelcome : d.staffWelcome, 2000),
+    familyWelcome: shStr_(s.familyWelcome != null ? s.familyWelcome : d.familyWelcome, 2000),
+    steps: list(s.steps != null ? s.steps : d.steps, function (x) { return { text: shStr_(x.text, 200), url: url(x.url) }; }),
+    links: list(s.links != null ? s.links : d.links, function (x) { return { name: shStr_(x.name, 100), url: url(x.url), note: shStr_(x.note, 200) }; }),
+    faq: list(s.faq != null ? s.faq : d.faq, function (x) { return { q: shStr_(x.q, 300), a: shStr_(x.a, 3000) }; })
+  };
+}
+function shStartFor(start, who) {
+  var st = shCleanStart_(start), f = function (x) { return x.aud === 'all' || x.aud === who; };
+  return { staffWelcome: who === 'staff' ? st.staffWelcome : '', familyWelcome: who === 'family' ? st.familyWelcome : '', steps: st.steps.filter(f), links: st.links.filter(f), faq: st.faq.filter(f) };
 }
 
 /* ---------------- small helpers ---------------- */
@@ -268,6 +309,7 @@ function shView(db, me) {
     bookings: staff && shOn(db, 'spaces') ? db.bookings.filter(function (b) { return b.status !== 'denied' || String(b.uid) === String(me.id); }) : [],
     perms: {}
   };
+  out.settings.start = shStartFor(db.settings.start, staff ? 'staff' : 'family');
   SH_PERMS.forEach(function (p) { out.perms[p[0]] = shCan(db, me, p[0]); });
   if (shCan(db, me, 'settings')) out.adminSettings = db.settings;
   if (db._pinFor) { out.pinFor = db._pinFor; }
@@ -491,6 +533,7 @@ function shHandle(db, b, H) {
       var s = b.settings || {}, cur = db.settings;
       ['name', 'tagline', 'logo', 'accent', 'accent2', 'font', 'about', 'joinCode'].forEach(function (k) { if (s[k] != null) cur[k] = shStr_(s[k], 4000); });
       ['contact', 'roleNames', 'features', 'perms', 'dash'].forEach(function (k) { if (s[k] && typeof s[k] === 'object') cur[k] = s[k]; });
+      if (s.start && typeof s.start === 'object') cur.start = shCleanStart_(s.start);
       ['reactions', 'toolCats'].forEach(function (k) { if (Array.isArray(s[k])) cur[k] = s[k].map(function (x) { return shStr_(x, 40); }).filter(String); });
       ['approveFamilyPosts', 'approveStaffPosts', 'familyReplies', 'emojiTabs'].forEach(function (k) { if (s[k] != null) cur[k] = !!s[k]; });
       cur.perms.admin = shDefaults().perms.admin;

@@ -29,6 +29,21 @@ Admin, Classroom Lead, Teacher, Support Staff and Family. Admins rename roles an
 - Families see whole-school posts and posts for their own child's classroom, can react and reply, message their classroom team, and see the staff who work with their child. They never see other families' details.
 - Not signed in: the public page only (about, public announcements, public events, contact, public tools).
 
+## Start here (the landing page)
+
+New staff and families land on **Start here** after they sign in. It has:
+
+- **A welcome** (one for staff, one for families), their role, classrooms and child.
+- **Your first steps** with a progress bar. Most tick themselves (picked a PIN, filled in My Page, starred tools, said hello, met the team, looked at the calendar); the rest people tick. Admins can add the school's own steps, each with an optional link.
+- **Where to find things:** every tab they have, with what it is for.
+- **Important links** the school adds (handbook, lunch menu, forms, supply list).
+- **Questions people ask:** a searchable FAQ that starts with answers about PINs, posting, the dash, spaces, tools and family privacy.
+- **Your classroom team / your child's team**, **who to ask** (office and leaders) and **your account** (change PIN).
+
+When someone taps **I'm all set**, they land on their dash from then on and the page moves to **Help** at the end of the tabs. The dash shows a **Getting started** card until then.
+
+Admins edit it right on the page: tap any text, drag the dots, tap x to remove, pick Everyone / Staff / Families for each item, and switch between the **Staff version** and **Family version** or **Preview**. It saves to the Settings tab (`start`). Turn it off in Admin → Features. Each person only receives the items meant for them.
+
 ## Spaces (room booking, from Spacebook)
 
 The **Spaces** tab is Caitlin's Spacebook built into SchoolHub. Staff see every shared space for the week (Mon–Fri time grid, filter by space), tap a booking for details, or tap an empty time to ask for a space. Bookings can be one time, more than one day in a row, every school day, every week or every other week, with a group, description and spots open.

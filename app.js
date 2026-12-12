@@ -41,9 +41,11 @@ const IC = {
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
   door: '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18"/><circle cx="15" cy="12" r="1"/>'
 };
-const EMO = { home: '\u{1F3EB}', dash: '\u{1F4CB}', feed: '\u{1F4F0}', family: '\u{1F46A}', letter: '\u{1F48C}', group: '\u{1F91D}', chat: '\u{1F4AC}', cal: '\u{1F4C5}', tools: '\u{1F9F0}', door: '\u{1F6AA}', people: '\u{1F465}', user: '\u{1F464}', gear: '⚙️', school: '\u{1F3EB}' };
+const EMO = { home: '\u{1F3EB}', dash: '\u{1F4CB}', feed: '\u{1F4F0}', family: '\u{1F46A}', letter: '\u{1F48C}', group: '\u{1F91D}', chat: '\u{1F4AC}', cal: '\u{1F4C5}', tools: '\u{1F9F0}', door: '\u{1F6AA}', people: '\u{1F465}', user: '\u{1F464}', gear: '⚙️', school: '\u{1F3EB}', flag: '\u{1F6A9}', help: '\u{2753}' };
 const ic = (k, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[k] || ''}</svg>`;
 const tabIc = k => set().emojiTabs ? `<span aria-hidden="true">${EMO[k] || ''}</span>` : ic(k);
 
@@ -119,7 +121,7 @@ async function start() {
   if (DEMO) { if (DEMO_ROLE !== 'public') TOKEN = SH_DEMO.as(DEMO_ROLE); demoBar(); }
   try { S.pub = await call('public'); } catch (e) { note('The school sheet is not answering. Check the api link in config.js.', true); }
   applyLook();
-  if (TOKEN) { try { S.d = await call('load'); S.tab = 'dash'; applyLook(); } catch (e) { } }
+  if (TOKEN) { try { S.d = await call('load'); S.tab = landing(); applyLook(); } catch (e) { } }
   const h = location.hash.slice(1); if (h && S.d) S.tab = h;
   render();
   if (S.d && S.d.me.mustChange) gate('newpin');
@@ -147,6 +149,8 @@ function opt(v, l, sel) { return `<option value="${esc(v)}" ${String(v) === Stri
 function tabsFor() {
   if (!S.d) return [['home', 'School', 'home']];
   const st = isStaff(), m = me(), t = [];
+  const stFirst = on('start') && !startDoneAll();
+  if (stFirst) t.push(['start', 'Start here', 'flag']);
   t.push(['dash', st ? 'Dash' : 'Home', 'dash']);
   if (st && on('staffFeed')) t.push(['staff', 'Staff Feed', 'feed']);
   if (on('familyFeed')) t.push(['family', st ? 'Family Feed' : 'Class News', 'family']);
@@ -159,6 +163,7 @@ function tabsFor() {
   if (on('directory')) t.push(['people', st ? 'People' : 'Our Staff', 'people']);
   if (st && on('pages')) t.push(['page', 'My Page', 'user']);
   if (on('publicSite')) t.push(['home', 'School Page', 'school']);
+  if (on('start') && !stFirst) t.push(['start', 'Help', 'help']);
   if (canAdmin()) t.push(['admin', 'Admin', 'gear']);
   return t;
 }
@@ -190,10 +195,10 @@ function header() {
 function render() {
   header();
   const v = $('#view'), t = S.tab;
-  const map = { spaces: vSpaces, home: vPublic, dash: vDash, staff: () => vFeed('staff'), family: () => vFeed('family'), letters: vLetters, groups: vGroups, messages: vMessages, calendar: vCalendar, tools: vTools, people: vPeople, page: vPage, admin: vAdmin };
+  const map = { start: vStart, spaces: vSpaces, home: vPublic, dash: vDash, staff: () => vFeed('staff'), family: () => vFeed('family'), letters: vLetters, groups: vGroups, messages: vMessages, calendar: vCalendar, tools: vTools, people: vPeople, page: vPage, admin: vAdmin };
   v.innerHTML = (map[t] || vPublic)();
   if (S.d && location.hash.slice(1) !== t) history.replaceState(null, '', '#' + t);
-  loadPhotos(); wireSorts(); peRefresh();
+  loadPhotos(); wireSorts(); peRefresh(); stMarkSeen(t);
 }
 
 /* ---------- public school page ---------- */
@@ -222,15 +227,148 @@ function eventList(list, max) {
   return `<ul class="list">${ev.map(e => { const d = dParts(e.date); const len = lenText(e.time, e.end); return `<li class="li" data-pe-name="ev-${e.id}"><div class="datebox"><small>${d.mon}</small><b>${d.day}</b></div><div style="flex:1"><div class="t">${esc(e.title)}</div><div class="muted">${d.wk}${e.time ? ' · ' + fmtTime(e.time) : ''}${len ? ' · ' + len : ''}${e.where ? ' · ' + esc(e.where) : ''}</div><div class="muted">${esc(audLabel(e.aud, e.room))}</div></div>${can('events') && S.tab === 'calendar' ? `<button class="btn sm ghost" type="button" data-act="editEvent" data-id="${e.id}">Edit</button>` : ''}</li>`; }).join('')}</ul>`;
 }
 
+/* ---------- Start here: the landing page for new staff and families ---------- */
+const GUIDE = {
+  dash: ['Your home base', 'Today at a glance, announcements, messages, what is coming up and your starred tools. Drag the dots to rearrange cards.', 'Today at a glance, news, messages and what is coming up.'],
+  staff: ['Staff Feed', 'Posts, photos and shout-outs only staff can see.', ''],
+  family: ['Family Feed', 'What families see: whole-school posts and posts for each classroom.', 'News and photos from school and your child\'s classroom. React and reply.'],
+  letters: ['Letters', 'Write a thank-you or shout-out to someone on staff.', ''],
+  groups: ['Groups', 'Small spaces for a team, grade level or committee to plan together.', ''],
+  messages: ['Messages', 'Messages with the families in your classrooms.', 'Send a message to the staff in your child\'s classroom.'],
+  spaces: ['Spaces', 'See shared rooms for the week and ask for a space.', ''],
+  calendar: ['Calendar', 'School events, staff events and classroom events.', 'School events and your child\'s classroom events.'],
+  tools: ['Tools', 'The school\'s tools and sites. Star the ones you use to keep them on your dash.', 'Sites and activities the school shares with families.'],
+  people: ['People', 'Who works in each classroom. Tap someone to see their page.', 'The staff who work with your child.'],
+  page: ['My Page', 'Your own page: job title, about me, favourites and a colour.', ''],
+  home: ['School Page', 'The public page: about the school, contact and public events.', 'About the school, contact details and public events.'],
+  admin: ['Admin', 'People, classrooms, approvals, roles, features and this page.', '']
+};
+const stPrefs = () => prefs().start || {};
+function stAud() { return S.stAud && canEditStart() ? S.stAud : (isStaff() ? 'staff' : 'family'); }
+const canEditStart = () => can('settings');
+const stEditing = () => canEditStart() && !S.stPreview;
+function startAll() {
+  const d = shDefaults().start, a = (S.d.adminSettings && S.d.adminSettings.start) || S.d.settings.start || d;
+  return { staffWelcome: a.staffWelcome != null ? a.staffWelcome : d.staffWelcome, familyWelcome: a.familyWelcome != null ? a.familyWelcome : d.familyWelcome, steps: a.steps || [], links: a.links || [], faq: a.faq || d.faq };
+}
+function startFor(who) { const a = startAll(), f = x => x.aud === 'all' || x.aud === who; return { welcome: who === 'staff' ? a.staffWelcome : a.familyWelcome, steps: a.steps.filter(f), links: a.links.filter(f), faq: a.faq.filter(f) }; }
+const startDoneAll = () => !!stPrefs().finished;
+const landing = () => on('start') && !startDoneAll() ? 'start' : 'dash';
+/* First steps: some tick themselves, the rest people tick. */
+function stSteps(who) {
+  const d = S.d, m = me(), p = stPrefs(), seen = p.seen || {}, done = p.done || [], st = who === 'staff', real = st === isStaff();
+  const out = [];
+  const add = (id, label, auto, go, help) => out.push({ id, label, done: (real && auto) || done.includes(id), auto: real && auto, go, help });
+  add('pin', 'Pick your own PIN', !m.mustChange, 'pin');
+  if (st) {
+    if (on('pages')) add('page', 'Fill in My Page so people get to know you', !!((m.page || {}).bio || (m.page || {}).title), 'page');
+    if (on('directory')) add('team', 'Meet your classroom team', !!seen.people, 'people');
+    if (on('tools')) add('tools', 'Star the tools you use so they stay on your dash', !!(prefs().pinned || []).length, 'tools');
+    if (on('staffFeed')) add('hello', 'Say hello on the Staff Feed', d.posts.some(x => String(x.uid) === String(m.id) && x.aud === 'staff'), 'staff');
+    if (on('calendar')) add('cal', 'Look at what is coming up', !!seen.calendar, 'calendar');
+  } else {
+    if (on('directory')) add('team', 'Meet the staff who work with your child', !!seen.people, 'people');
+    if (on('familyFeed')) add('news', 'Read Class News', !!seen.family, 'family');
+    if (on('messages')) add('hello', 'Send a hello to your child\'s classroom', d.msgs.some(x => String(x.from) === String(m.id)), 'messages');
+    if (on('calendar')) add('cal', 'Look at what is coming up', !!seen.calendar, 'calendar');
+  }
+  add('phone', 'Add this site to your phone\'s home screen', false, '', 'phone');
+  startFor(who).steps.forEach(s => out.push({ id: 'c:' + s.id, label: s.text, url: s.url, custom: s, done: done.includes('c:' + s.id) }));
+  return out;
+}
+function stProgress() { const s = stSteps(isStaff() ? 'staff' : 'family'); return { n: s.filter(x => x.done).length, t: s.length, next: s.find(x => !x.done) }; }
+function stEd(field, val, tag, ph) { return stEditing() ? `<${tag} data-stedit="${field}" contenteditable="true" spellcheck="true" data-hint="${esc(ph || '')}" ${!val && ph ? 'style="color:var(--mute)"' : ''}>${esc(val || ph || '')}</${tag}>` : `<${tag}>${esc(val)}</${tag}>`; }
+function stAudChips(kind, x) { return stEditing() ? `<div class="chips st-aud" role="group" aria-label="Who sees this">${[['all', 'Everyone'], ['staff', 'Staff'], ['family', 'Families']].map(([a, l]) => `<button class="chip" type="button" data-act="stItemAud" data-kind="${kind}" data-id="${esc(x.id)}" data-a="${a}" aria-pressed="${x.aud === a}">${l}</button>`).join('')}</div>` : ''; }
+function stHandles(kind, x) { return stEditing() ? `<button class="grip" type="button" aria-label="Drag to move">${ic('grip')}</button><button class="x" type="button" data-act="stDel" data-kind="${kind}" data-id="${esc(x.id)}" aria-label="Remove">${ic('x')}</button>` : ''; }
+
+function vStart() {
+  const m = me(), who = stAud(), st = who === 'staff', real = st === isStaff(), s = set(), c = s.contact || {}, E = stEditing();
+  const data = startFor(who), steps = stSteps(who), nDone = steps.filter(x => x.done).length, pct = steps.length ? Math.round(100 * nDone / steps.length) : 100;
+  const finished = startDoneAll();
+  const myRooms = (m.rooms || []).map(String), rooms = S.d.rooms.filter(r => myRooms.includes(String(r.id)));
+  const team = S.d.users.filter(u => u.role !== 'family' && u.status === 'active' && !u.lite && String(u.id) !== String(m.id) && (u.rooms || []).map(String).some(r => myRooms.includes(r)));
+  const leaders = S.d.users.filter(u => (u.role === 'admin' || u.role === 'lead') && u.status === 'active' && !u.lite && String(u.id) !== String(m.id) && !team.includes(u));
+  const tabs = tabsFor().filter(t => t[0] !== 'start' && GUIDE[t[0]] && (st ? GUIDE[t[0]][1] : GUIDE[t[0]][2]));
+  const fq = (S.fq || '').toLowerCase(), faq = data.faq.filter(f => E || !fq || (f.q + ' ' + f.a).toLowerCase().includes(fq));
+  const welcomeKey = st ? 'staffWelcome' : 'familyWelcome';
+
+  const adminBar = canEditStart() ? `<div class="card st-adminbar row"><div style="flex:1;min-width:220px"><b>You can change this page.</b> <span class="muted">${E ? 'Tap any text to change it. Drag the dots to reorder. Pick who sees each item. It saves when you tap away.' : 'Preview: this is what people see.'}</span></div>
+    <div class="chips" role="group" aria-label="Show the page for">${[['staff', 'Staff version'], ['family', 'Family version']].map(([a, l]) => `<button class="chip" type="button" data-act="stAud" data-a="${a}" aria-pressed="${who === a}">${l}</button>`).join('')}</div>
+    <button class="btn sm ${E ? '' : 'pri'}" type="button" data-act="stPreview">${E ? ic('eye') + ' Preview' : 'Back to editing'}</button></div>` : '';
+
+  const stepLi = x => `<li class="st-step ${x.done ? 'done' : ''}" ${x.custom ? `data-key="${esc(x.custom.id)}"` : ''}>
+    <button class="st-check" type="button" ${x.auto ? 'disabled' : `data-act="stTick" data-id="${esc(x.id)}"`} aria-pressed="${x.done}" aria-label="${x.done ? 'Done' : 'Mark done'}: ${esc(x.label)}">${x.done ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ''}</button>
+    <div style="flex:1">${x.custom && E ? `<div data-stedit="steps:${esc(x.custom.id)}:text" contenteditable="true">${esc(x.label)}</div><input type="url" class="st-url" placeholder="Optional link (https://…)" value="${esc(x.url || '')}" data-sturl="steps:${esc(x.custom.id)}" aria-label="Link for this step">${stAudChips('steps', x.custom)}` : `<div class="t">${esc(x.label)}</div>${x.auto ? '<div class="muted">This ticks itself when you do it.</div>' : ''}`}</div>
+    ${x.custom && E ? stHandles('steps', x.custom) : x.go === 'pin' ? (real ? `<button class="btn sm" type="button" data-act="stPin">Change PIN</button>` : '') : x.go ? `<button class="btn sm" type="button" data-tab="${x.go}">Go</button>` : x.help ? `<button class="btn sm ghost" type="button" data-act="stHow" data-id="${x.help}">How?</button>` : x.url ? `<a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener">Open ${ic('out')}</a>` : ''}</li>`;
+
+  const linkCard = l => E ? `<div class="tool st-link" data-key="${esc(l.id)}"><div class="tools-bar">${stHandles('links', l)}</div>
+      <span class="tn" data-stedit="links:${esc(l.id)}:name" contenteditable="true" style="padding-right:60px">${esc(l.name || 'Name this link')}</span>
+      <span class="muted" data-stedit="links:${esc(l.id)}:note" contenteditable="true" data-hint="Add a short note">${esc(l.note || 'Add a short note')}</span>
+      <input type="url" placeholder="Paste the link (https://…)" value="${esc(l.url)}" data-sturl="links:${esc(l.id)}" aria-label="Link">${stAudChips('links', l)}</div>`
+    : `<${l.url ? 'a' : 'div'} class="tool" ${l.url ? `href="${esc(l.url)}" target="_blank" rel="noopener"` : ''}><span class="tn">${esc(l.name)}</span>${l.note ? `<span class="muted">${esc(l.note)}</span>` : ''}<span class="muted">${l.url ? ic('out') + ' Opens in a new tab' : 'Link coming soon'}</span></${l.url ? 'a' : 'div'}>`;
+
+  const faqItem = f => E ? `<div class="st-faq edit" data-key="${esc(f.id)}"><div class="row" style="align-items:flex-start"><div style="flex:1" class="stack" ><b data-stedit="faq:${esc(f.id)}:q" contenteditable="true">${esc(f.q || 'Type the question')}</b><div data-stedit="faq:${esc(f.id)}:a" contenteditable="true" style="white-space:pre-wrap">${esc(f.a || 'Type the answer')}</div>${stAudChips('faq', f)}</div>${stHandles('faq', f)}</div></div>`
+    : `<details class="st-faq" data-fid="${esc(f.id)}" ${(S.faqOpen || []).includes(f.id) || fq ? 'open' : ''}><summary>${esc(f.q)}</summary><div style="white-space:pre-wrap">${esc(f.a)}</div></details>`;
+
+  const person = (u, msg) => `<li class="li" style="background:#fff">${av(u.id)}<div style="flex:1"><div class="t">${esc(u.name)}</div><div class="muted">${esc((u.page || {}).title || roleName(u.role))}${(u.rooms || []).length ? ' · ' + u.rooms.map(roomName).map(esc).join(', ') : ''}</div>${st && u.email ? `<div class="muted">${esc(u.email)}</div>` : ''}</div>${on('pages') && st ? `<button class="btn sm ghost" type="button" data-person="${u.id}">Page</button>` : ''}${msg ? `<button class="btn sm" type="button" data-tab="messages">Message</button>` : ''}</li>`;
+
+  return `<div class="stack start">${adminBar}
+  <section class="hero st-hero"><div class="muted st-kicker">${finished ? 'Help and links' : 'Start here'}</div>
+    <h2>Welcome to ${esc(s.name)}${real ? ', ' + esc(m.name.split(' ')[0]) : ''}</h2>
+    ${stEd(welcomeKey, data.welcome, 'p', 'Write a welcome message')}
+    <div class="row st-me"><span class="chip">${esc(real ? roleName(m.role) : (st ? 'Staff' : roleName('family')))}</span>${real && rooms.length ? rooms.map(r => `<span class="chip"><span class="dot" style="--c:${esc(safeColor(r.color))}"></span>${esc(r.name)}</span>`).join('') : ''}${real && m.child ? `<span class="chip">${esc(m.child)}</span>` : ''}</div></section>
+
+  <div class="grid2"><div class="stack">
+    <div class="card"><div class="ch"><h3>${finished ? 'Your first steps' : 'Your first steps'}</h3><span class="muted">${nDone} of ${steps.length} done</span></div>
+      <div class="st-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="First steps done"><span style="width:${pct}%"></span></div>
+      <ul class="list st-steps" data-sort="ststeps">${steps.map(stepLi).join('')}</ul>
+      <div class="row" style="margin-top:12px">${E ? `<button class="btn sm" type="button" data-act="stAdd" data-kind="steps">${ic('plus')} Add a step</button>` : ''}<span class="sp" style="flex:1"></span>${real ? (finished ? `<button class="btn sm ghost" type="button" data-act="stAgain">Show this page first again</button>` : `<button class="btn pri" type="button" data-act="stFinish">I'm all set, take me to my ${st ? 'dash' : 'home page'}</button>`) : ''}</div></div>
+
+    <div class="card"><h3>Where to find things</h3><p class="muted" style="margin:0 0 10px">The tabs across the top, and what each one is for.</p>
+      <div class="st-guide">${tabs.map(([k, l, i]) => `<button type="button" class="st-g" data-tab="${k}">${tabIc(i)}<span><b>${esc(l)}</b><span class="muted">${esc(st ? GUIDE[k][1] : GUIDE[k][2])}</span></span></button>`).join('')}</div></div>
+
+    ${data.links.length || E ? `<div class="card"><div class="ch"><h3>Important links</h3>${E ? `<button class="btn sm" type="button" data-act="stAdd" data-kind="links">${ic('plus')} Add link</button>` : ''}</div>
+      ${data.links.length ? `<div class="toolgrid" data-sort="stlinks">${data.links.map(linkCard).join('')}</div>` : empty('Add links like the handbook, lunch menu, school calendar, forms or a supply list.')}</div>` : ''}
+
+    <div class="card" id="st-faq"><div class="ch"><h3>Questions people ask</h3>${E ? `<button class="btn sm" type="button" data-act="stAdd" data-kind="faq">${ic('plus')} Add question</button>` : ''}</div>
+      ${E ? '' : `<input type="search" data-fq value="${esc(S.fq || '')}" placeholder="Search the questions" aria-label="Search the questions" style="margin-bottom:10px">`}
+      <div class="st-faqs" data-sort="stfaq">${faq.map(faqItem).join('') || empty(fq ? 'No questions match. Try another word, or ask someone below.' : 'No questions yet.')}</div></div>
+  </div>
+
+  <div class="stack">
+    ${real ? `<div class="card"><h3>${st ? 'Your classroom team' : 'Your child\'s team'}</h3>${team.length ? `<ul class="list" style="margin-top:10px">${team.map(u => person(u, !st && on('messages'))).join('')}</ul>` : empty(st ? 'You are not in a classroom yet. An admin adds you in People.' : 'Your child\'s classroom team will show here.')}</div>` : ''}
+    <div class="card"><h3>Who to ask</h3><ul class="list" style="margin-top:10px">
+      <li class="li" style="background:#fff"><span class="av" style="--c:var(--acc2);color:#1d1606">${ic('school')}</span><div style="flex:1"><div class="t">School office</div>${c.phone ? `<div><a href="tel:${esc(c.phone.replace(/[^0-9+]/g, ''))}">${esc(c.phone)}</a></div>` : ''}${c.email ? `<div><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></div>` : ''}${c.hours ? `<div class="muted">${esc(c.hours)}</div>` : ''}</div></li>
+      ${real && st ? leaders.map(u => person(u, false)).join('') : ''}</ul>
+      <p class="muted" style="margin:10px 0 0">${st ? 'Classroom questions: your classroom lead. Accounts, PINs and settings: an admin.' : 'Questions about your child: message their classroom. Accounts and PINs: the school office.'}</p></div>
+    <div class="card"><h3>Your account</h3><ul class="list" style="margin-top:10px">
+      <li class="li" style="background:#fff"><div style="flex:1"><div class="t">${esc(real ? m.name : 'Sample person')}</div><div class="muted">${esc(real ? (m.email || '') : '')}</div><div class="muted">Signed in on this device for 30 days.</div></div></li></ul>
+      ${real ? `<div class="row" style="margin-top:10px"><button class="btn sm" type="button" data-act="stPin">Change my PIN</button>${st && on('pages') ? `<button class="btn sm ghost" type="button" data-tab="page">My Page</button>` : ''}</div>` : ''}</div>
+  </div></div></div>`;
+}
+let stT;
+function saveStart(mut) {
+  const st = clone(startAll()); mut(st);
+  S.d.adminSettings = Object.assign({}, S.d.adminSettings || {}, { start: st }); S.d.settings = Object.assign({}, S.d.settings, { start: st });
+  render();
+  clearTimeout(stT); stT = setTimeout(async () => {
+    const j = await act('saveSettings', { settings: { start: st } }, 'Saved');
+    if (j && j.adminSettings && !j.adminSettings.start) toast('This school\'s sheet needs the new Core.gs before Start page changes can save. See the update steps in README.', true);
+  }, 400);
+}
+function stItem(st, path) { const [kind, id] = path.split(':'); return (st[kind] || []).find(x => String(x.id) === String(id)); }
+function stMarkSeen(tab) { if (!S.d || !['people', 'calendar', 'family'].includes(tab)) return; const p = stPrefs(), seen = p.seen || {}; if (seen[tab]) return; savePrefs({ start: Object.assign({}, p, { seen: Object.assign({}, seen, { [tab]: 1 }) }) }, true); }
+
 /* ---------- dash ---------- */
 const WIDGETS = {
-  today: 'Today', news: 'Announcements', approvals: 'Waiting for approval', inbox: 'Messages', tools: 'My tools', calendar: 'Coming up', feed: 'Latest posts', letters: 'Letters to me', note: 'My sticky note', rooms: 'My classrooms'
+  today: 'Today', start: 'Getting started', news: 'Announcements', approvals: 'Waiting for approval', inbox: 'Messages', tools: 'My tools', calendar: 'Coming up', feed: 'Latest posts', letters: 'Letters to me', note: 'My sticky note', rooms: 'My classrooms'
 };
 function dashKeys() {
   const st = isStaff(), def = (set().dash || {})[st ? 'staff' : 'family'] || [];
   const p = prefs(), order = (p.dash && p.dash.length ? p.dash : def).filter(k => WIDGETS[k]);
   Object.keys(WIDGETS).forEach(k => { if (!order.includes(k) && def.includes(k)) order.push(k); });
-  const ok = k => !((k === 'approvals' && !can('approve')) || (k === 'letters' && (!st || !on('letters'))) || (k === 'inbox' && !on('messages')) || (k === 'tools' && !on('tools')) || (k === 'calendar' && !on('calendar')) || (k === 'news' && !on('news')) || (k === 'note' && !st));
+  if (!order.includes('start')) order.splice(order.indexOf('today') + 1, 0, 'start');
+  const ok = k => !((k === 'approvals' && !can('approve')) || (k === 'letters' && (!st || !on('letters'))) || (k === 'inbox' && !on('messages')) || (k === 'tools' && !on('tools')) || (k === 'calendar' && !on('calendar')) || (k === 'news' && !on('news')) || (k === 'note' && !st) || (k === 'start' && (!on('start') || startDoneAll())));
   const all = Object.keys(WIDGETS).filter(ok);
   return { shown: order.filter(k => ok(k) && !(p.hidden || []).includes(k)), hidden: all.filter(k => !order.includes(k) || (p.hidden || []).includes(k)) };
 }
@@ -248,6 +386,7 @@ function widget(k) {
     return `<div class="big">${hi}, ${esc(m.name.split(' ')[0])}</div><div class="muted">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}${(m.rooms || []).length ? ' · ' + m.rooms.map(roomName).map(esc).join(', ') : ''}</div>
     <div class="stats">${on('messages') ? `<button class="stat" type="button" data-tab="messages"><b>${c.messages || 0}</b>new message${c.messages === 1 ? '' : 's'}</button>` : ''}${can('approve') || can('spaces') ? `<button class="stat" type="button" data-tab="admin" data-at="approvals"><b>${pend}</b>to approve</button>` : ''}${on('spaces') && st ? `<button class="stat" type="button" data-tab="spaces"><b>${spacesToday()}</b>space booking${spacesToday() === 1 ? '' : 's'} today</button>` : ''}${on('calendar') ? `<button class="stat" type="button" data-tab="calendar"><b>${ev}</b>event${ev === 1 ? '' : 's'} today</button>` : ''}${st && on('letters') ? `<button class="stat" type="button" data-tab="letters"><b>${d.letters.filter(l => String(l.to) === String(m.id)).length}</b>letters to you</button>` : ''}</div>`;
   }
+  if (k === 'start') { const g = stProgress(); return `<div class="st-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(100 * g.n / (g.t || 1))}" aria-label="First steps done"><span style="width:${Math.round(100 * g.n / (g.t || 1))}%"></span></div><p style="margin:8px 0">${g.n} of ${g.t} first steps done.${g.next ? ` Next: <b>${esc(g.next.label)}</b>` : ''}</p><button class="btn sm pri" type="button" data-tab="start">Open Start here</button>`; }
   if (k === 'news') return d.news.length ? `<ul class="list">${d.news.slice().sort((a, b) => b.ts - a.ts).slice(0, 4).map(newsLi).join('')}</ul>` : empty('No announcements.');
   if (k === 'approvals') { const pp = d.posts.filter(p => p.status === 'pending'), pu = d.users.filter(u => u.status === 'pending'), pb = can('spaces') ? (d.bookings || []).filter(b => b.status === 'pending') : []; return pp.length + pu.length + pb.length ? `<ul class="list">${pu.map(u => `<li class="li"><div style="flex:1"><div class="t">${esc(u.name)}</div><div class="muted">Wants to join as ${esc(roleName(u.role))}${u.child ? ' · ' + esc(u.child) : ''}</div></div></li>`).join('')}${pb.map(b => `<li class="li" style="cursor:pointer" data-act="openBooking" data-id="${b.id}"><span class="dot" style="--c:${esc(safeColor((space(b.sid) || {}).color))};margin-top:7px"></span><div style="flex:1"><div class="t">${esc(b.title)}</div><div class="muted">${esc((space(b.sid) || {}).name || '')} · ${esc(whenText(b))} · ${esc(user(b.uid).name)}</div></div><span class="chip warn">Space request</span></li>`).join('')}${pp.map(p => `<li class="li"><div style="flex:1"><div class="t">${esc(p.title || p.text.slice(0, 60))}</div><div class="muted">${esc(user(p.uid).name)} · ${esc(audLabel(p.aud, p.room))}</div></div><button class="btn sm pri" type="button" data-act="approve" data-id="${p.id}">Approve</button></li>`).join('')}</ul><div style="margin-top:10px"><button class="btn sm" type="button" data-tab="admin" data-at="approvals">Open approvals</button></div>` : empty('All caught up.'); }
   if (k === 'inbox') { const th = threads().slice(0, 4); return th.length ? `<ul class="list">${th.map(t => `<li class="li" style="cursor:pointer" data-tab="messages" data-thread="${t.key}">${av(t.key, 1)}<div style="flex:1"><div class="t">${esc(t.title)}${t.unread ? ` <span class="chip warn">${t.unread} new</span>` : ''}</div><div class="muted">${esc(t.last.text.slice(0, 70))}</div></div></li>`).join('')}</ul>` : empty(st ? 'No messages from families.' : 'Send a message to your child\'s classroom from Messages.'); }
@@ -560,9 +699,9 @@ function pinMsg(p) { return `Hi ${p.name}! You now have ${/^[aeiou]/i.test(set()
 function aOverview() {
   const d = S.d, act = d.users.filter(u => u.status === 'active'), wk = Date.now() - 7 * 864e5;
   const stat = (n, l, at) => `<button class="stat" type="button" ${at ? `data-at="${at}"` : ''}><b>${n}</b>${l}</button>`;
-  const qs = [[set().name !== 'Your School', 'Put in your school\'s name', 'look'], [d.rooms.length > 0, 'Add your classrooms', 'rooms'], [act.filter(u => u.role !== 'family').length > 1, 'Add your staff', 'people'], [d.tools.some(t => t.url), 'Connect your tools', null], [act.some(u => u.role === 'family'), 'Invite your first families', 'people']];
+  const qs = [[set().name !== 'Your School', 'Put in your school\'s name', 'look'], [d.rooms.length > 0, 'Add your classrooms', 'rooms'], [act.filter(u => u.role !== 'family').length > 1, 'Add your staff', 'people'], [d.tools.some(t => t.url), 'Connect your tools', null], [act.some(u => u.role === 'family'), 'Invite your first families', 'people'], [!!(set().start && ((set().start.links || []).length || set().start.staffWelcome !== shDefaults().start.staffWelcome)), 'Set up the Start here page: welcome, important links and FAQ', 'tab:start']];
   return `<div class="card"><h2>Overview</h2><div class="stats">${stat(act.filter(u => u.role !== 'family').length, 'staff', 'people')}${stat(act.filter(u => u.role === 'family').length, 'families', 'people')}${stat(d.users.filter(u => u.status === 'pending').length + d.posts.filter(p => p.status === 'pending').length, 'waiting', 'approvals')}${stat(d.posts.filter(p => p.ts > wk).length, 'posts this week')}${stat(act.filter(u => u.last > wk).length, 'active this week')}</div></div>
-  ${can('settings') ? `<div class="card"><h3>Getting started</h3><ul class="list" style="margin-top:10px">${qs.map(([done, l, at]) => `<li class="li"><span class="chip ${done ? 'ok' : ''}">${done ? 'Done' : 'To do'}</span><div style="flex:1">${esc(l)}</div>${at ? `<button class="btn sm" type="button" data-at="${at}">Open</button>` : `<button class="btn sm" type="button" data-tab="tools">Open</button>`}</li>`).join('')}</ul></div>` : ''}
+  ${can('settings') ? `<div class="card"><h3>Getting started</h3><ul class="list" style="margin-top:10px">${qs.map(([done, l, at]) => `<li class="li"><span class="chip ${done ? 'ok' : ''}">${done ? 'Done' : 'To do'}</span><div style="flex:1">${esc(l)}</div>${at && at.startsWith('tab:') ? `<button class="btn sm" type="button" data-tab="${at.slice(4)}">Open</button>` : at ? `<button class="btn sm" type="button" data-at="${at}">Open</button>` : `<button class="btn sm" type="button" data-tab="tools">Open</button>`}</li>`).join('')}</ul></div>` : ''}
   <div class="card"><h3>Recent posts</h3><ul class="list" style="margin-top:10px">${d.posts.slice().sort((a, b) => b.ts - a.ts).slice(0, 6).map(p => `<li class="li">${av(p.uid, 1)}<div style="flex:1"><div class="t">${esc(p.title || p.text.slice(0, 60))}</div><div class="muted">${esc(user(p.uid).name)} · ${esc(p.aud === 'group' ? 'Group' : audLabel(p.aud, p.room))} · ${ago(p.ts)}</div></div>${p.status === 'pending' ? '<span class="chip warn">Waiting</span>' : ''}</li>`).join('') || empty('No posts yet.')}</ul></div>`;
 }
 function aApprovals() {
@@ -714,7 +853,7 @@ async function gateSubmit(ev) {
     if (mode === 'join') { say('Sending…'); await call('join', fd); gate('sent'); return; }
     if (mode === 'newpin') { if (fd.pin !== fd.pin2) return say('The two PINs are not the same.'); say('Saving…'); S.d = await call('changePin', { pin: fd.pin }); $('#gate').classList.add('hide'); render(); toast('Your PIN is saved.'); return; }
     say('Signing in…'); const j = await call('login', { email: fd.email, pin: fd.pin }); TOKEN = j.token; if (!DEMO) store.set('sh_token', TOKEN);
-    S.d = await call('load'); S.tab = 'dash'; applyLook(); $('#gate').classList.add('hide'); render(); if (j.mustChange) gate('newpin');
+    S.d = await call('load'); S.tab = landing(); applyLook(); $('#gate').classList.add('hide'); render(); if (j.mustChange) gate('newpin');
   } catch (e) { say(e.message); }
 }
 
@@ -735,6 +874,7 @@ function sorted(kind, keys) {
   if (kind === 'dash') { const { hidden } = dashKeys(); savePrefs({ dash: keys.concat(hidden.filter(k => !keys.includes(k))), hidden: [...new Set([...(prefs().hidden || []), ...hidden])] }); }
   if (kind === 'tools') { keys.forEach((k, i) => { const t = S.d.tools.find(x => x.id === k); if (t) t.ord = i; }); saveTools(); }
   if (kind === 'spaces') { const rs = keys.map(k => S.d.spaces.find(r => r.id === k)).filter(Boolean); act('saveSpaces', { spaces: rs }); }
+  if (kind === 'stlinks' || kind === 'stfaq' || kind === 'ststeps') { const k = { stlinks: 'links', stfaq: 'faq', ststeps: 'steps' }[kind]; saveStart(st => { const all = st[k] || [], moved = keys.map(id => all.find(x => String(x.id) === String(id))).filter(Boolean), rest = all.filter(x => !moved.includes(x)); st[k] = moved.concat(rest); }); }
   if (kind === 'rooms') { const rs = keys.map(k => S.d.rooms.find(r => r.id === k)).filter(Boolean); act('saveRooms', { rooms: rs }); }
 }
 
@@ -750,7 +890,7 @@ function saveSetting(path, v) {
 /* ---------- events ---------- */
 document.addEventListener('click', async ev => {
   const t = ev.target.closest('[data-tab],[data-act],[data-at],[data-room],[data-spc],[data-thread],[data-group],[data-person],[data-demo]'); if (!t) return;
-  if (t.dataset.demo) { const r = t.dataset.demo; if (r === 'reset') SH_DEMO.reset(); else { DEMO_ROLE = r; store.set('sh_demo_role', r); } TOKEN = DEMO_ROLE === 'public' ? '' : SH_DEMO.as(DEMO_ROLE); S.d = null; S.tab = 'home'; S.page = ''; S.group = ''; S.thread = ''; demoBar(); S.pub = await call('public'); if (TOKEN) { S.d = await call('load'); S.tab = 'dash'; } applyLook(); render(); scrollTo(0, 0); return; }
+  if (t.dataset.demo) { const r = t.dataset.demo; if (r === 'reset') SH_DEMO.reset(); else { DEMO_ROLE = r; store.set('sh_demo_role', r); } TOKEN = DEMO_ROLE === 'public' ? '' : SH_DEMO.as(DEMO_ROLE); S.d = null; S.tab = 'home'; S.page = ''; S.group = ''; S.thread = ''; demoBar(); S.pub = await call('public'); if (TOKEN) { S.d = await call('load'); S.tab = landing(); } applyLook(); render(); scrollTo(0, 0); return; }
   if (t.closest('a[href]') && !t.dataset.act) return;
   if (t.dataset.tab && !t.dataset.act) { ev.preventDefault(); S.tab = t.dataset.tab; if (t.dataset.at) S.at = t.dataset.at; if (t.dataset.thread) S.thread = t.dataset.thread; if (t.dataset.group) S.group = t.dataset.group; if (S.tab === 'page') S.page = ''; render(); scrollTo(0, 0); return; }
   if (t.dataset.at && !t.dataset.act) { S.at = t.dataset.at; S.tab = 'admin'; render(); return; }
@@ -768,6 +908,16 @@ document.addEventListener('click', async ev => {
     case 'signout': if (!DEMO) { try { await call('signout'); } catch (e) { } store.set('sh_token', ''); } TOKEN = ''; S.d = null; S.tab = 'home'; if (DEMO) { DEMO_ROLE = 'public'; store.set('sh_demo_role', 'public'); demoBar(); } render(); break;
     case 'hideW': { const p = prefs(); const { shown } = dashKeys(); savePrefs({ hidden: [...new Set([...(p.hidden || []), t.dataset.k])], dash: p.dash && p.dash.length ? p.dash : shown }); render(); break; }
     case 'showW': { const p = prefs(), k = t.dataset.k, order = (p.dash && p.dash.length ? p.dash : dashKeys().shown).filter(x => x !== k); order.push(k); savePrefs({ hidden: (p.hidden || []).filter(x => x !== k), dash: order }); render(); break; }
+    case 'stTick': { const p = stPrefs(), dn = p.done || []; savePrefs({ start: Object.assign({}, p, { done: dn.includes(id) ? dn.filter(x => x !== id) : dn.concat(id) }) }, true); render(); break; }
+    case 'stFinish': savePrefs({ start: Object.assign({}, stPrefs(), { finished: true }) }, true); S.tab = 'dash'; render(); scrollTo(0, 0); toast('Start here is now under Help.'); break;
+    case 'stAgain': savePrefs({ start: Object.assign({}, stPrefs(), { finished: false }) }, true); render(); toast('Start here will open first again.'); break;
+    case 'stPin': gate('newpin'); break;
+    case 'stHow': { const f = startFor(stAud()).faq.find(x => /home screen/i.test(x.q)); S.fq = ''; if (f) { S.faqOpen = [...new Set([...(S.faqOpen || []), f.id])]; } render(); const el = f && $(`[data-fid="${f.id}"]`); (el || $('#st-faq')).scrollIntoView({ block: 'center' }); break; }
+    case 'stAud': S.stAud = t.dataset.a; render(); break;
+    case 'stPreview': S.stPreview = !S.stPreview; render(); break;
+    case 'stAdd': { const k = t.dataset.kind, nid = Math.random().toString(36).slice(2, 10), aud = stAud(); saveStart(st => { st[k] = st[k] || []; st[k].push(k === 'faq' ? { id: nid, aud, q: '', a: '' } : k === 'links' ? { id: nid, aud, name: '', url: '', note: '' } : { id: nid, aud, text: 'New step', url: '' }); }); setTimeout(() => { const el = $(`[data-key="${nid}"] [contenteditable]`); if (el) { el.focus(); document.getSelection().selectAllChildren(el); } }, 30); break; }
+    case 'stDel': { const k = t.dataset.kind; saveStart(st => { st[k] = (st[k] || []).filter(x => String(x.id) !== String(id)); }); break; }
+    case 'stItemAud': { const k = t.dataset.kind; saveStart(st => { const x = stItem(st, k + ':' + id); if (x) x.aud = t.dataset.a; }); break; }
     case 'react': act('react', { id, r: t.dataset.r }); break;
     case 'approve': act('approvePost', { id }, 'Approved'); break;
     case 'approveAll': act('approvePost', { ids: S.d.posts.filter(p => p.status === 'pending').map(p => p.id) }, 'All approved'); break;
@@ -849,10 +999,12 @@ document.addEventListener('change', ev => {
   if (t.dataset.set) saveSetting(t.dataset.set, t.checked);
   if (t.dataset.setlist) saveSetting(t.dataset.setlist, t.value.split(',').map(x => x.trim()).filter(Boolean));
   if (t.dataset.settext) saveSetting(t.dataset.settext, t.value);
+  if (t.dataset.sturl) { const v = t.value.trim(); if (v && !/^https?:\/\//i.test(v)) { toast('Links need to start with https://', true); return; } saveStart(st => { const x = stItem(st, t.dataset.sturl); if (x) x.url = v; }); }
 });
 document.addEventListener('input', ev => {
   const t = ev.target;
   if (t.matches('[data-note]')) savePrefs({ note: t.value }, true);
+  if (t.matches('[data-fq]')) { S.fq = t.value; const pos = t.selectionStart; render(); const n = $('[data-fq]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
   if (t.matches('[data-pq]')) { pq = t.value; const pos = t.selectionStart; render(); const n = $('[data-pq]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
 });
 /* tap-away saving for text you edit in place */
@@ -863,10 +1015,17 @@ document.addEventListener('focusout', ev => {
   if (t.dataset.tedit) { const [id, k] = t.dataset.tedit.split(':'), x = S.d.tools.find(y => y.id === id); if (x && v !== x[k] && !(k === 'desc' && v === 'Add a description')) { x[k] = v; saveTools(); } }
   if (t.dataset.sedit) { const [id, k] = t.dataset.sedit.split(':'), x = S.d.spaces.find(y => y.id === id); if (x && v !== x[k] && !(k === 'notes' && v.startsWith('Add a note'))) { x[k] = v; act('saveSpaces', { spaces: S.d.spaces.slice().sort((a, b) => a.ord - b.ord) }); } }
   if (t.dataset.redit) { const [id, k] = t.dataset.redit.split(':'), r = S.d.rooms.find(y => y.id === id); if (r && v !== r[k] && !(k === 'grade' && v === 'Add grades')) { r[k] = v; act('saveRooms', { rooms: S.d.rooms }); } }
+  if (t.dataset.stedit) {
+    const f = t.dataset.stedit, hint = t.dataset.hint || '', ph = ['Type the question', 'Type the answer', 'Name this link', 'Add a short note', 'Write a welcome message'];
+    const val = ph.includes(v) || v === hint ? '' : v;
+    if (!f.includes(':')) { if (val !== (startAll()[f] || '')) saveStart(st => { st[f] = val; }); }
+    else { const [k, id, key] = f.split(':'), cur = stItem(startAll(), k + ':' + id); if (cur && val !== (cur[key] || '')) saveStart(st => { const x = stItem(st, k + ':' + id); if (x) x[key] = val; }); }
+  }
   if (t.dataset.pedit) { const k = t.dataset.pedit, p = Object.assign({}, me().page || {}); if (v === t.dataset.hint) return; if (v !== (p[k] || '')) { p[k] = v; act('savePage', { page: p }, 'Saved'); } }
 });
 document.addEventListener('focusin', ev => { const t = ev.target; if (t.dataset && t.dataset.pedit && t.innerText.trim() === t.dataset.hint) { t.textContent = ''; t.style.color = ''; } });
-document.addEventListener('keydown', ev => { const t = ev.target; if (ev.key === 'Enter' && t.isContentEditable && !t.dataset.pedit && t.dataset.edit !== 'about') { ev.preventDefault(); t.blur(); } });
+document.addEventListener('keydown', ev => { const t = ev.target; if (ev.key === 'Enter' && t.isContentEditable && !t.dataset.pedit && t.dataset.edit !== 'about' && !/^(faq:.*:a|staffWelcome|familyWelcome)$/.test(t.dataset.stedit || '')) { ev.preventDefault(); t.blur(); } });
+document.addEventListener('toggle', ev => { const d = ev.target; if (!d.dataset || !d.dataset.fid) return; const o = new Set(S.faqOpen || []); d.open ? o.add(d.dataset.fid) : o.delete(d.dataset.fid); S.faqOpen = [...o]; }, true);
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (S.d && h && h !== S.tab) { S.tab = h; render(); } });
 
 start();
