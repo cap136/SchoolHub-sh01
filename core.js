@@ -6,7 +6,7 @@
    so the sample site and the real school behave the same way.
    ===================================================================== */
 
-var SH_VERSION = '1.3';
+var SH_VERSION = '1.4';
 
 /* Sheet tabs and their columns. Columns in SH_JSON hold lists or settings as text. */
 var SH_COLS = {
