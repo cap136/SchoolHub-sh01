@@ -38,6 +38,19 @@ The **Spaces** tab is Caitlin's Spacebook built into SchoolHub. Staff see every 
 - **Admin → Spaces:** add, rename, colour and reorder spaces; set the rules (furthest ahead, most days in a row, school day start and end); add special days (days off, early dismissals) that are highlighted on the grid.
 - Data: the Spaces and Bookings tabs in the school's sheet. Families never see Spaces.
 
+## Edit page (page editor)
+
+The same page editor as the Staff Training site. People whose role can **Edit how pages look** (Admin by default; Admin → Roles) see an **Edit page** button in the header.
+
+- Tap anything to pick it; tap again to type new words. Drag to move; drop a card on another card to swap. Corner dots resize, the handle turns it.
+- Small toolbar over the picked thing; a floating edit box (drag it, shrink it) for colors, sizes and fonts.
+- Add text, shapes and picture frames (slide, zoom and crop the picture inside). Undo / Redo. Tap off to save; there is no Save button.
+- Each tab (Dash, Staff Feed, School Page, ...) has its own edits, and the school name bar edits show on every tab. Everyone who opens that tab sees the edits; the public school page shows School Page edits to visitors.
+- Edits save to the school's sheet (Page Edits tab), so phone and computer match. Pictures added with Edit page go to a "SchoolHub Page Pictures" Drive folder that anyone with the link can open (they decorate public pages), so keep student photos in posts, which stay private.
+- Posts, tools, letters, events, people and dash cards have fixed names, so an edit stays with the same thing when new posts arrive.
+- In sample mode (no sheet connected) edits save on this device only. More → Save a backup copy / Load a backup copy moves them.
+- Updating an older school: paste the new Code.gs and Core.gs and deploy a new version; the Page Edits and Page Pictures tabs are added by themselves.
+
 ## Features each school picks
 
 In **Admin → Features**: public page, staff feed, family feed, letters and shout-outs, staff pages, collab groups, family messages, tool network, calendar, announcements, staff directory, spaces. Also: approve family posts first, approve staff posts first, family replies, reaction words, tool groups, a school code for join requests, and emoji on tabs (off by default).

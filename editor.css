@@ -1,0 +1,181 @@
+/* SchoolHub page editor (editor.js), from the Staff Training page editor
+   Edit page: tap to pick, tap again to type or adjust a picture, drag to move,
+   corner dots resize, bottom handle turns, floating box for colors and sizes.
+   Everything saves as you go (on this device). */
+#view{position:relative}
+.pe-layer{position:absolute;left:0;top:0;width:100%;height:0;overflow:visible;pointer-events:none;z-index:30}
+.pe-item{position:absolute;pointer-events:none;transform-origin:50% 50%}
+.pe-on .pe-item{pointer-events:auto;cursor:pointer}
+.pe-pic{overflow:hidden;background:transparent}
+.pe-pic img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.pe-pic.empty{display:none}
+.pe-on .pe-pic.empty{display:grid;place-items:center;background:repeating-linear-gradient(45deg,#0d8f8a14 0 10px,#0d8f8a26 10px 20px);outline:3px dashed #0d8f8a;outline-offset:-3px;color:#0d8f8a;font-weight:900;text-align:center;font-size:14px}
+.pe-pic.empty .pe-ph{display:grid;gap:4px;place-items:center;padding:6px}
+.pe-pic.empty svg{width:42px;height:42px}
+.pe-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.2;padding:.15em .25em}
+.pe-text[contenteditable]{outline:2px solid #ff4fa3;cursor:text;user-select:text;-webkit-user-select:text}
+.pe-shape svg{width:100%;height:100%;display:block;overflow:visible}
+
+/* edit mode on the page */
+.pe-on #view{-webkit-user-select:none;user-select:none}
+.pe-on #view *{-webkit-touch-callout:none}
+.pe-on #view [contenteditable]{-webkit-user-select:text;user-select:text;cursor:text;outline:2px solid #ff4fa3;outline-offset:2px;background:#fff8;}
+.pe-on #view .pe-hov:not(.pe-cur){outline:2px dashed #0d8f8a99;outline-offset:2px}
+.pe-cur{touch-action:none}
+.pe-on #view .art{pointer-events:auto}
+html:not(.pe-on) .pe-hid{display:none!important}
+.pe-on .pe-hid{opacity:.3;outline:2px dashed #ff4fa3;outline-offset:2px}
+
+/* selection box, handles, guides */
+.pe-sel{position:absolute;border:2px solid #ff4fa3;pointer-events:none;z-index:40;box-sizing:border-box}
+.pe-sel.adj{border-style:dashed;border-color:#9b6bff}
+.pe-h{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:#fff;border:3px solid #ff4fa3;pointer-events:auto;touch-action:none;box-shadow:0 1px 3px #0005}
+.pe-h[data-h="nw"]{left:0;top:0;cursor:nwse-resize}.pe-h[data-h="ne"]{left:100%;top:0;cursor:nesw-resize}
+.pe-h[data-h="sw"]{left:0;top:100%;cursor:nesw-resize}.pe-h[data-h="se"]{left:100%;top:100%;cursor:nwse-resize}
+.pe-h[data-h="rot"]{left:50%;top:calc(100% + 30px);cursor:grab;background:#ff4fa3;display:grid;place-items:center}
+.pe-h[data-h="rot"]::before{content:"";position:absolute;left:50%;bottom:100%;width:2px;height:12px;background:#ff4fa3}
+.pe-h[data-h="rot"] svg{width:12px;height:12px}
+.pe-guide{position:absolute;top:-4000px;height:9000px;width:0;border-left:2px dashed #ff4fa3;pointer-events:none;z-index:39;display:none}
+.pe-guide.on{display:block}
+
+/* small toolbar over the picked thing */
+.pe-tools{position:absolute;z-index:45;display:flex;gap:2px;padding:4px;background:#13201f;border-radius:12px;box-shadow:0 4px 14px #0006;pointer-events:auto;white-space:nowrap}
+.pe-tools[hidden]{display:none}
+.pe-tools button{border:0;background:transparent;color:#fff;border-radius:8px;min-width:40px;height:40px;padding:0 6px;display:grid;place-items:center;font:700 10px/1 Nunito,system-ui,sans-serif}
+.pe-tools button:hover,.pe-tools button[aria-pressed="true"]{background:#ffffff26}
+.pe-tools button svg{width:20px;height:20px}
+.pe-tools .lab{display:block;margin-top:2px;font-size:10px}
+
+/* floating edit box */
+.pe-panel{position:fixed;z-index:1000;width:300px;max-width:calc(100vw - 16px);max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--card,#fff);color:var(--ink,#13201f);border:3px solid #13201f;border-radius:16px;box-shadow:6px 6px 0 #13201f;font:15px/1.35 Nunito,system-ui,sans-serif}
+.pe-panel[hidden]{display:none}
+.pe-panel .pe-ph2{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;background:var(--yel,#ffd60a);color:#13201f;border-radius:12px 12px 0 0;cursor:grab;touch-action:none;font-weight:900}
+.pe-panel .pe-ph2 span{flex:1}
+.pe-panel .pe-ph2 button{border:2px solid #13201f;background:#fff;border-radius:8px;width:32px;height:32px;display:grid;place-items:center;padding:0;color:#13201f}
+.pe-panel .pe-ph2 button svg{width:16px;height:16px}
+.pe-panel.small .pe-pb{display:none}
+.pe-panel.small{border-radius:16px}
+.pe-pb{overflow:auto;padding:10px 12px 12px;display:grid;gap:10px}
+.pe-pb h4{margin:4px 0 0;font:900 13px Nunito,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em;opacity:.75}
+.pe-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pe-pb button.pe-b{border:2px solid var(--line,#13201f);background:var(--card,#fff);color:inherit;border-radius:10px;min-height:38px;padding:4px 10px;font-weight:800;display:inline-flex;align-items:center;gap:6px}
+.pe-pb button.pe-b svg{width:18px;height:18px}
+.pe-pb button.pe-b[aria-pressed="true"]{background:#0d8f8a;color:#fff;border-color:#0d8f8a}
+.pe-pb button.pe-b.warn{border-color:#d93a2b;color:#d93a2b}
+.pe-sw{width:30px;height:30px;border-radius:50%;border:2px solid #13201f;padding:0;position:relative}
+.pe-sw[aria-pressed="true"]{box-shadow:0 0 0 3px #ff4fa3}
+.pe-sw.none{background:linear-gradient(135deg,#fff 45%,#d93a2b 45% 55%,#fff 55%)!important}
+.pe-any{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:13px}
+.pe-any input{width:34px;height:30px;border:2px solid #13201f;border-radius:8px;padding:0;background:none}
+.pe-pb label.pe-sl{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-weight:800;font-size:14px}
+.pe-pb label.pe-sl input{width:100%;accent-color:#0d8f8a}
+.pe-pb label.pe-sl output{min-width:46px;text-align:right;font-variant-numeric:tabular-nums}
+.pe-shp{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.pe-shp button{border:2px solid var(--line,#13201f);background:var(--card,#fff);border-radius:8px;aspect-ratio:1;padding:5px;display:grid;place-items:center}
+.pe-shp button[aria-pressed="true"]{background:#ffe2f0;border-color:#ff4fa3}
+.pe-shp svg{width:100%;height:100%;overflow:visible}
+.pe-note{margin:0;font-size:13px;opacity:.8}
+
+/* bottom edit bar */
+.pe-bar{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:999;display:none;align-items:center;gap:4px;padding:6px;background:#13201f;color:#fff;border-radius:16px;box-shadow:0 6px 20px #0007;max-width:calc(100vw - 12px);overflow-x:auto;font:800 13px Nunito,system-ui,sans-serif}
+.pe-on .pe-bar{display:flex}
+.pe-bar button{border:0;background:transparent;color:#fff;border-radius:10px;min-width:48px;height:50px;padding:2px 8px;display:grid;place-items:center;gap:1px;font:800 11px/1 Nunito,system-ui,sans-serif}
+.pe-bar button:hover{background:#ffffff22}
+.pe-bar button:disabled{opacity:.35}
+.pe-bar button svg{width:22px;height:22px}
+.pe-bar .done{background:#ffd60a;color:#13201f;padding:2px 14px}
+.pe-bar .done:hover{background:#ffe55c}
+.pe-bar .sep{width:1px;height:34px;background:#ffffff33;margin:0 2px;flex:none}
+.pe-bar .saved{font-size:11px;opacity:0;transition:opacity .3s;padding:0 4px;white-space:nowrap}
+.pe-bar .saved.show{opacity:.9}
+.pe-on .wrap{padding-bottom:110px}
+.pe-menu{position:fixed;z-index:1001;background:var(--card,#fff);color:var(--ink,#13201f);border:3px solid #13201f;border-radius:14px;box-shadow:5px 5px 0 #13201f;padding:8px;display:grid;gap:4px;min-width:200px;font:800 15px Nunito,system-ui,sans-serif}
+.pe-menu[hidden]{display:none}
+.pe-menu button{border:0;background:transparent;color:inherit;text-align:left;border-radius:8px;padding:9px 10px;font:inherit;display:flex;gap:8px;align-items:center}
+.pe-menu button:hover{background:#0d8f8a1f}
+.pe-menu button svg{width:20px;height:20px;flex:none}
+.pe-menu .pe-shp{min-width:260px}
+.pe-tip{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:998;background:#fff;color:#13201f;border:3px solid #13201f;border-radius:12px;padding:8px 12px;font:800 14px/1.3 Nunito,system-ui,sans-serif;max-width:min(560px,calc(100vw - 20px));box-shadow:4px 4px 0 #13201f;display:none}
+.pe-on .pe-tip.show{display:block}
+.pe-tip button{margin-left:8px;border:2px solid #13201f;border-radius:8px;background:#ffd60a;font-weight:900;padding:2px 8px}
+.crumbs .pe-toggle{display:inline-flex;align-items:center;gap:6px}
+.crumbs .pe-toggle svg{width:18px;height:18px}
+.crumbs .pe-toggle[aria-pressed="true"]{background:#ff4fa3;color:#fff;border-color:#13201f}
+@media print{.pe-bar,.pe-panel,.pe-menu,.pe-tools,.pe-sel,.pe-guide,.pe-tip,.pe-toggle{display:none!important}.pe-pic.empty{display:none!important}}
+@media (max-width:480px){
+ .pe-bar{gap:0;padding:4px;bottom:6px}
+ .pe-bar button{min-width:38px;padding:2px 3px;height:46px;font-size:9.5px}
+ .pe-bar button svg{width:20px;height:20px}
+ .pe-bar .sep{display:none}
+ .pe-bar .done{padding:2px 8px}
+ .pe-bar .saved{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);background:#13201f;color:#fff;border-radius:8px;padding:4px 8px}
+ .pe-tip{bottom:64px}
+ .pe-panel{left:8px!important;right:8px;width:auto;max-height:52vh}
+}
+
+/* v3: Tools box, drawing layer, several things */
+.pe-pal{position:fixed;z-index:1000;width:258px;max-width:calc(100vw - 12px);max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:var(--card,#fff);color:var(--ink,#13201f);border:3px solid #13201f;border-radius:16px;box-shadow:6px 6px 0 #13201f;font:15px/1.35 Nunito,system-ui,sans-serif}
+.pe-pal[hidden]{display:none}
+.pe-pal .pe-ph2{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;background:#0d8f8a;color:#fff;border-radius:12px 12px 0 0;cursor:grab;touch-action:none;font-weight:900}
+.pe-pal .pe-ph2 span{flex:1}
+.pe-pal .pe-ph2 button{border:2px solid #13201f;background:#fff;border-radius:8px;width:32px;height:32px;display:grid;place-items:center;padding:0;color:#13201f}
+.pe-pal .pe-ph2 button svg{width:16px;height:16px}
+.pe-pal.small .pe-tgrid,.pe-pal.small .pe-topt{display:none}
+.pe-tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px;overflow:auto}
+.pe-tgrid button{border:2px solid transparent;background:transparent;color:inherit;border-radius:10px;padding:5px 2px;display:grid;justify-items:center;gap:2px;font:800 10.5px/1.1 Nunito,system-ui,sans-serif;min-height:52px}
+.pe-tgrid button:hover{background:#0d8f8a14}
+.pe-tgrid button[aria-pressed="true"]{background:#0d8f8a;color:#fff;border-color:#13201f}
+.pe-tgrid svg{width:22px;height:22px}
+.pe-topt{padding:4px 10px 10px;display:grid;gap:8px;overflow:auto;border-top:2px solid #13201f22}
+.pe-topt:empty{display:none}
+.pe-topt h4{margin:2px 0 0;font:900 12px Nunito,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em;opacity:.75}
+.pe-topt .pe-sw{width:26px;height:26px;border-radius:50%;border:2px solid #13201f;padding:0}
+.pe-topt .pe-sw[aria-pressed="true"]{box-shadow:0 0 0 3px #ff4fa3}
+.pe-topt .pe-b{border:2px solid var(--line,#13201f);background:var(--card,#fff);color:inherit;border-radius:10px;min-height:34px;padding:3px 9px;font-weight:800;display:inline-flex;align-items:center;gap:5px;font-size:13px}
+.pe-topt .pe-b[aria-pressed="true"]{background:#0d8f8a;color:#fff;border-color:#0d8f8a}
+.pe-topt .pe-b svg{width:16px;height:16px}
+.pe-topt .pe-shp{grid-template-columns:repeat(6,1fr)}
+.pe-topt .pe-any input{width:30px;height:26px}
+.pe-draw{position:absolute;left:0;top:0;width:100%;z-index:36;touch-action:none;cursor:crosshair;background:transparent}
+.pe-draw[data-tool="erase"]{cursor:cell}.pe-draw[data-tool="multi"]{cursor:default}
+.pe-rub{position:absolute;border:2px dashed #ff4fa3;background:#ff4fa314;pointer-events:none}
+.pe-rub.cut{border-color:#0d8f8a;background:#0d8f8a14}
+.pe-live{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.pe-on .pe-item.pe-msel{outline:2px solid #ff4fa3;outline-offset:2px}
+.pe-sel.multi{border-style:dashed}
+.pe-on .pe-item.pe-lk::after{content:"";position:absolute;right:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#13201f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E") center/10px no-repeat}
+.pe-ink svg{pointer-events:none}
+.pe-bar button[aria-pressed="true"]{background:#ffffff2e}
+@media (max-width:480px){.pe-pal{width:calc(100vw - 12px)}.pe-tgrid{grid-template-columns:repeat(7,1fr)}.pe-tgrid button span{display:none}.pe-tgrid button{min-height:40px}}
+@media print{.pe-pal,.pe-draw{display:none!important}}
+
+.pe-svc{position:relative;width:34px;height:34px;border-radius:50%;border:2px solid #13201f;overflow:hidden;display:inline-block;cursor:pointer}
+.pe-svc span{position:absolute;inset:0}
+.pe-svc input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.pe-on header.top.pe-hov{outline:2px dashed #0d8f8a99;outline-offset:-4px}
+
+/* side bars on every side, like Page Board */
+.pe-h[data-h="n"],.pe-h[data-h="s"]{left:50%;width:28px;height:12px;border-radius:7px;margin:-6px 0 0 -14px;cursor:ns-resize}
+.pe-h[data-h="n"]{top:0}.pe-h[data-h="s"]{top:100%}
+.pe-h[data-h="e"],.pe-h[data-h="w"]{top:50%;width:12px;height:28px;border-radius:7px;margin:-14px 0 0 -6px;cursor:ew-resize}
+.pe-h[data-h="e"]{left:100%}.pe-h[data-h="w"]{left:0}
+.pe-sel.txt .pe-h[data-h="n"],.pe-sel.txt .pe-h[data-h="s"]{display:none!important}
+.pe-h[data-h="rot"]{top:calc(100% + 34px)}
+
+/* snapping guides + layout grid */
+.pe-guide.h{left:-4000px;width:9000px;height:0;top:0;border-left:0;border-top:2px dashed #ff4fa3}
+.pe-gridov{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:-1}
+.pe-gridov i{position:absolute;top:0;bottom:0;background:#ff4fa30d;border-left:1px solid #ff4fa333;border-right:1px solid #ff4fa333}
+.pe-gridov.rows{background-image:linear-gradient(#ff4fa31f 1px,transparent 1px)}
+.pe-topt [data-gr]{min-width:38px;justify-content:center}
+html:not(.pe-on) .pe-gridov{display:none}
+.pe-on #view{min-height:calc(100vh - 150px)}
+
+/* deleted page parts: gone, even while editing, unless "Show deleted parts" is on */
+html:not(.pe-showdel) .pe-del{display:none!important}
+.pe-showdel .pe-del{opacity:.35;outline:2px dashed #d93a2b;outline-offset:2px}
+
+/* SchoolHub: Edit page button sits in the header */
+#crumbs{display:flex;align-items:center}
+#crumbs .pe-toggle{border:1.5px solid #ffffff55;background:#ffffff1c;color:#fff;border-radius:12px;padding:6px 12px;min-height:40px;font-weight:600;cursor:pointer}
+#crumbs .pe-toggle[aria-pressed="true"]{background:#ff4fa3;color:#fff;border-color:#fff}

@@ -6,7 +6,7 @@
    so the sample site and the real school behave the same way.
    ===================================================================== */
 
-var SH_VERSION = '1.2';
+var SH_VERSION = '1.3';
 
 /* Sheet tabs and their columns. Columns in SH_JSON hold lists or settings as text. */
 var SH_COLS = {
@@ -22,7 +22,9 @@ var SH_COLS = {
   tools:    ['id', 'name', 'url', 'cat', 'desc', 'roles', 'ord', 'hidden', 'signin'],
   groups:   ['id', 'name', 'desc', 'members', 'owner', 'ts'],
   spaces:   ['id', 'name', 'color', 'ord', 'notes'],
-  bookings: ['id', 'sid', 'title', 'grp', 'uid', 'date', 'endDate', 'time', 'endTime', 'freq', 'until', 'desc', 'spots', 'status', 'ts', 'note']
+  bookings: ['id', 'sid', 'title', 'grp', 'uid', 'date', 'endDate', 'time', 'endTime', 'freq', 'until', 'desc', 'spots', 'status', 'ts', 'note'],
+  pageedits: ['id', 'data', 'ts', 'uid'],
+  pagepics: ['id', 'url', 'ts']
 };
 /* Columns kept as plain text in the sheet so Google Sheets does not turn them into dates. */
 var SH_TEXT = { events: ['date', 'time', 'end'], news: ['until'], bookings: ['date', 'endDate', 'time', 'endTime', 'until'] };
@@ -59,6 +61,7 @@ var SH_PERMS = [
   ['news', 'Post announcements'],
   ['toolsEdit', 'Edit the tool network'],
   ['spaces', 'Approve space requests and set up spaces'],
+  ['pages', 'Edit how pages look (Edit page)'],
   ['settings', 'Change school settings and features']
 ];
 
@@ -75,7 +78,7 @@ function shDefaults() {
     roleNames: { admin: 'Admin', lead: 'Classroom Lead', teacher: 'Teacher', staff: 'Support Staff', family: 'Family' },
     features: { publicSite: true, staffFeed: true, familyFeed: true, letters: true, pages: true, groups: true, messages: true, tools: true, calendar: true, news: true, directory: true, spaces: true },
     perms: {
-      admin:   { postStaff: true, postFamily: true, approve: true, people: true, rooms: true, events: true, news: true, toolsEdit: true, spaces: true, settings: true },
+      admin:   { postStaff: true, postFamily: true, approve: true, people: true, rooms: true, events: true, news: true, toolsEdit: true, spaces: true, pages: true, settings: true },
       lead:    { postStaff: true, postFamily: true, approve: true, people: true, rooms: false, events: true, news: true, toolsEdit: false, spaces: true, settings: false },
       teacher: { postStaff: true, postFamily: true, approve: false, people: false, rooms: false, events: true, news: false, toolsEdit: false, settings: false },
       staff:   { postStaff: true, postFamily: false, approve: false, people: false, rooms: false, events: false, news: false, toolsEdit: false, settings: false },
@@ -194,6 +197,14 @@ function shPublicSettings_(db) {
   return o;
 }
 
+/* Page edits made with Edit page: one row per page (the part of the address after #). */
+function shPageEdits_(db, only) {
+  var o = {};
+  (db.pageedits || []).forEach(function (r) { if (only && only.indexOf(String(r.id)) < 0) return; try { o[r.id] = JSON.parse(r.data); } catch (e) { } });
+  return o;
+}
+function shPagePics_(db) { var o = {}; (db.pagepics || []).forEach(function (r) { if (r.url) o[r.id] = r.url; }); return o; }
+
 /* Everything the public page needs: no sign-in. */
 function shPublic(db) {
   var today = new Date().toISOString().slice(0, 10);
@@ -203,7 +214,9 @@ function shPublic(db) {
     news: shOn(db, 'news') ? db.news.filter(function (n) { return n.aud === 'public' && (!n.until || n.until >= today); }) : [],
     events: shOn(db, 'calendar') ? db.events.filter(function (e) { return e.aud === 'public' && e.date >= today; }) : [],
     tools: shOn(db, 'tools') ? db.tools.filter(function (t) { return !shTrue_(t.hidden) && (t.roles || []).indexOf('public') > -1; }) : [],
-    rooms: db.rooms.map(function (r) { return { id: r.id, name: r.name, grade: r.grade, color: r.color, ord: r.ord }; })
+    rooms: db.rooms.map(function (r) { return { id: r.id, name: r.name, grade: r.grade, color: r.color, ord: r.ord }; }),
+    pageEdits: shPageEdits_(db, ['home', '_site']),
+    pagePics: shPagePics_(db)
   };
 }
 
@@ -249,6 +262,8 @@ function shView(db, me) {
     news: shOn(db, 'news') ? db.news.filter(function (n) { return (!n.until || n.until >= today) && (n.aud === 'all' || shSeesAud_(db, me, n.aud, '')); }) : [],
     tools: shOn(db, 'tools') ? db.tools.filter(function (t) { return shCan(db, me, 'toolsEdit') || (!shTrue_(t.hidden) && ((t.roles || []).indexOf(me.role) > -1 || (t.roles || []).indexOf('public') > -1)); }) : [],
     groups: staff && shOn(db, 'groups') ? db.groups.filter(function (g) { return me.role === 'admin' || (g.members || []).map(String).indexOf(String(me.id)) > -1; }) : [],
+    pageEdits: shPageEdits_(db, null),
+    pagePics: shPagePics_(db),
     spaces: staff && shOn(db, 'spaces') ? db.spaces : [],
     bookings: staff && shOn(db, 'spaces') ? db.bookings.filter(function (b) { return b.status !== 'denied' || String(b.uid) === String(me.id); }) : [],
     perms: {}
@@ -573,6 +588,31 @@ function shHandle(db, b, H) {
       db.settings.spaceRules = { ahead: Math.max(0, Math.min(365, parseInt(rr.ahead != null ? rr.ahead : cr.ahead, 10) || 0)), days: Math.max(0, Math.min(60, parseInt(rr.days != null ? rr.days : cr.days, 10) || 0)), start: shMin_(rr.start) != null ? rr.start : cr.start, end: shMin_(rr.end) != null ? rr.end : cr.end };
       if (Array.isArray(b.specialDays)) db.settings.specialDays = b.specialDays.filter(function (x) { return x && shIsDate_(x.date); }).map(function (x) { return { date: x.date, note: shStr_(x.note, 80) }; });
       db._dirty.settings = 1; break;
+    }
+
+    case 'savePageEdit': {
+      if (!shCan(db, me, 'pages')) return shErr_('Only people who can edit pages can save page edits.');
+      var pgk = shStr_(b.page, 80), pdata = shStr_(b.data);
+      if (!pgk) return shErr_('No page.');
+      if (pdata.length > 49000) return shErr_('This page has too many edits to fit in one cell.');
+      if (!db.pageedits) db.pageedits = [];
+      var prow = shFind_(db.pageedits, pgk);
+      if (!pdata) shRemove_(db, 'pageedits', function (x) { return String(x.id) === pgk; });
+      else { if (!prow) { prow = { id: pgk }; db.pageedits.push(prow); } prow.data = pdata; prow.ts = now; prow.uid = me.id; }
+      shTouch_(db, 'pageedits');
+      return { ok: true };
+    }
+
+    case 'savePagePic': {
+      if (!shCan(db, me, 'pages')) return shErr_('Only people who can edit pages can add pictures.');
+      var pid = shStr_(b.id, 80), pd = shStr_(b.data);
+      if (!pid || !/^data:image\//.test(pd)) return shErr_('Bad picture.');
+      if (!db.pagepics) db.pagepics = [];
+      var have = shFind_(db.pagepics, pid); if (have) return { ok: true, url: have.url };
+      var url = H.savePagePic ? H.savePagePic(pid, pd) : pd;
+      if (!url) return shErr_('That picture could not be saved.');
+      db.pagepics.push({ id: pid, url: url, ts: now }); shTouch_(db, 'pagepics');
+      return { ok: true, url: url };
     }
 
     case 'photo': {

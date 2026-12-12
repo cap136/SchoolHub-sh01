@@ -1,5 +1,6 @@
 /**
- * SchoolHub — Apps Script backend (v1.2, 2026-12-12)
+ * SchoolHub — Apps Script backend (v1.3, 2026-12-12)
+ * v1.3: Edit page (page editor): Page Edits and Page Pictures tabs.
  * v1.2: Spaces (room booking, from Spacebook): Spaces and Bookings tabs. Dates and times are kept as plain text.
  *
  * The GitHub site talks to this through the web app link. All the rules for who can see
@@ -26,7 +27,7 @@ const ADMIN_EMAIL = 'you@yourschool.org';
 const ADMIN_NAME = 'School Admin';
 
 function book_() { return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActive(); }
-const TAB_NAMES = { users: 'People', rooms: 'Classrooms', posts: 'Posts', comments: 'Replies', reacts: 'Reactions', letters: 'Letters', msgs: 'Messages', events: 'Calendar', news: 'Announcements', tools: 'Tools', groups: 'Groups', spaces: 'Spaces', bookings: 'Bookings' };
+const TAB_NAMES = { users: 'People', rooms: 'Classrooms', posts: 'Posts', comments: 'Replies', reacts: 'Reactions', letters: 'Letters', msgs: 'Messages', events: 'Calendar', news: 'Announcements', tools: 'Tools', groups: 'Groups', spaces: 'Spaces', bookings: 'Bookings', pageedits: 'Page Edits', pagepics: 'Page Pictures' };
 
 function H_() {
   return {
@@ -34,7 +35,7 @@ function H_() {
     uuid: function () { return Utilities.getUuid(); },
     rand: function () { return Math.random(); },
     hash: function (s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); },
-    savePhoto: savePhoto_, readPhoto: readPhoto_, dropPhoto: dropPhoto_
+    savePhoto: savePhoto_, readPhoto: readPhoto_, dropPhoto: dropPhoto_, savePagePic: savePagePic_
   };
 }
 
@@ -136,6 +137,20 @@ function readPhoto_(id) {
   return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
 }
 function dropPhoto_(id) { try { if (String(id).indexOf('data:') !== 0) DriveApp.getFileById(id).setTrashed(true); } catch (e) { } }
+
+/* Pictures added with Edit page decorate pages, including the public school page, so anyone with
+   the link can see them (like the Staff Training site). Student photos belong in posts, which stay private. */
+function savePagePic_(id, dataUrl) {
+  const m = String(dataUrl).match(/^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/);
+  if (!m) return '';
+  const p = PropertiesService.getScriptProperties();
+  let f = null; const fid = p.getProperty('PAGE_PIC_FOLDER');
+  if (fid) { try { f = DriveApp.getFolderById(fid); } catch (e) { } }
+  if (!f) { f = DriveApp.createFolder('SchoolHub Page Pictures'); p.setProperty('PAGE_PIC_FOLDER', f.getId()); }
+  const file = f.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], id));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return 'https://lh3.googleusercontent.com/d/' + file.getId();
+}
 
 /* ---------- one-time setup ---------- */
 function setup() {

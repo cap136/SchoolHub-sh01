@@ -102,6 +102,18 @@ function applyLook() {
   logo.textContent = isUrl ? '' : (s.logo || initials(s.name));
 }
 
+/* ---------- page editor (editor.js) hooks ---------- */
+window.SH_PAGES = {
+  canEdit: () => can('pages'),
+  page: () => (S.d ? S.tab : 'home'),
+  data: () => { const src = S.d || S.pub; return src ? { ok: true, pages: src.pageEdits || {}, pics: src.pagePics || {} } : null; },
+  savePage: async (page, data) => { try { const j = await call('savePageEdit', { page, data }); const src = S.d || S.pub; if (src) { src.pageEdits = src.pageEdits || {}; if (data) { try { src.pageEdits[page] = JSON.parse(data); } catch (e) { } } else delete src.pageEdits[page]; } return j; } catch (e) { return { ok: false, error: e.message }; } },
+  savePic: async (id, data) => { try { const j = await call('savePagePic', { id, data }); const src = S.d || S.pub; if (src && j.url) { src.pagePics = src.pagePics || {}; src.pagePics[id] = j.url; } return j; } catch (e) { return { ok: false, error: e.message }; } },
+  render: () => render()
+};
+let peSeen = null;
+function peRefresh() { const src = S.d || S.pub; if (src === peSeen) return; peSeen = src; if (window.PageEditor) setTimeout(() => window.PageEditor.refresh(), 0); }
+
 /* ---------- start ---------- */
 async function start() {
   if (DEMO) { if (DEMO_ROLE !== 'public') TOKEN = SH_DEMO.as(DEMO_ROLE); demoBar(); }
@@ -181,7 +193,7 @@ function render() {
   const map = { spaces: vSpaces, home: vPublic, dash: vDash, staff: () => vFeed('staff'), family: () => vFeed('family'), letters: vLetters, groups: vGroups, messages: vMessages, calendar: vCalendar, tools: vTools, people: vPeople, page: vPage, admin: vAdmin };
   v.innerHTML = (map[t] || vPublic)();
   if (S.d && location.hash.slice(1) !== t) history.replaceState(null, '', '#' + t);
-  loadPhotos(); wireSorts();
+  loadPhotos(); wireSorts(); peRefresh();
 }
 
 /* ---------- public school page ---------- */
@@ -203,11 +215,11 @@ function vPublic() {
     ${editable() ? `<p class="muted">Tap any text on this page to change it. It saves when you tap away.</p>` : ''}
   </div></div></div>`;
 }
-function newsLi(n) { return `<li class="li"><div style="flex:1"><div class="t">${esc(n.title)}</div><div>${esc(n.text)}</div><div class="muted">${esc(audLabel(n.aud))} · ${ago(n.ts)}</div></div></li>`; }
+function newsLi(n) { return `<li class="li" data-pe-name="news-${n.id}"><div style="flex:1"><div class="t">${esc(n.title)}</div><div>${esc(n.text)}</div><div class="muted">${esc(audLabel(n.aud))} · ${ago(n.ts)}</div></div></li>`; }
 function eventList(list, max) {
   const ev = list.slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, max || 999);
   if (!ev.length) return empty('Nothing on the calendar yet.');
-  return `<ul class="list">${ev.map(e => { const d = dParts(e.date); const len = lenText(e.time, e.end); return `<li class="li"><div class="datebox"><small>${d.mon}</small><b>${d.day}</b></div><div style="flex:1"><div class="t">${esc(e.title)}</div><div class="muted">${d.wk}${e.time ? ' · ' + fmtTime(e.time) : ''}${len ? ' · ' + len : ''}${e.where ? ' · ' + esc(e.where) : ''}</div><div class="muted">${esc(audLabel(e.aud, e.room))}</div></div>${can('events') && S.tab === 'calendar' ? `<button class="btn sm ghost" type="button" data-act="editEvent" data-id="${e.id}">Edit</button>` : ''}</li>`; }).join('')}</ul>`;
+  return `<ul class="list">${ev.map(e => { const d = dParts(e.date); const len = lenText(e.time, e.end); return `<li class="li" data-pe-name="ev-${e.id}"><div class="datebox"><small>${d.mon}</small><b>${d.day}</b></div><div style="flex:1"><div class="t">${esc(e.title)}</div><div class="muted">${d.wk}${e.time ? ' · ' + fmtTime(e.time) : ''}${len ? ' · ' + len : ''}${e.where ? ' · ' + esc(e.where) : ''}</div><div class="muted">${esc(audLabel(e.aud, e.room))}</div></div>${can('events') && S.tab === 'calendar' ? `<button class="btn sm ghost" type="button" data-act="editEvent" data-id="${e.id}">Edit</button>` : ''}</li>`; }).join('')}</ul>`;
 }
 
 /* ---------- dash ---------- */
@@ -285,7 +297,7 @@ function postCard(p) {
   const rs = d.reacts.filter(r => r.pid === p.id), cs = d.comments.filter(c => c.pid === p.id).sort((a, b) => a.ts - b.ts);
   const replyOk = isStaff() || set().familyReplies !== false;
   const photo = p.photo || S.photos[p.id];
-  return `<article class="card post ${p.pinned ? 'pinned' : ''}" id="post-${p.id}">
+  return `<article class="card post ${p.pinned ? 'pinned' : ''}" id="post-${p.id}" data-pe-name="post-${p.id}">
     <div class="head">${av(p.uid)}<div class="who-line" style="flex:1"><b>${esc(u.name)}</b><span class="muted">${esc(roleName(u.role))} · ${ago(p.ts)}${p.aud === 'family' ? ' · ' + esc(roomName(p.room)) : ''}</span></div>
       ${p.pinned ? '<span class="chip">Pinned</span>' : ''}${p.status === 'pending' ? '<span class="chip warn">Waiting for approval</span>' : ''}</div>
     ${p.title ? `<h3>${esc(p.title)}</h3>` : ''}${p.text ? `<div class="txt">${esc(p.text)}</div>` : ''}
@@ -313,7 +325,7 @@ function shrink(file) {
 }
 
 /* ---------- letters ---------- */
-function letterCard(l) { return `<div class="letter"><div class="to">${esc(user(l.from).name)} to ${esc(user(l.to).name)}${l.shout ? ' · Shout-out' : ''}</div><div class="txt" style="white-space:pre-wrap">${esc(l.text)}</div><div class="row" style="margin-top:6px"><span class="muted">${ago(l.ts)}</span><span class="sp"></span>${String(l.from) === String(me().id) || String(l.to) === String(me().id) || can('approve') ? `<button class="btn sm ghost bad" type="button" data-act="removeLetter" data-id="${l.id}">Remove</button>` : ''}</div></div>`; }
+function letterCard(l) { return `<div class="letter" data-pe-name="letter-${l.id}"><div class="to">${esc(user(l.from).name)} to ${esc(user(l.to).name)}${l.shout ? ' · Shout-out' : ''}</div><div class="txt" style="white-space:pre-wrap">${esc(l.text)}</div><div class="row" style="margin-top:6px"><span class="muted">${ago(l.ts)}</span><span class="sp"></span>${String(l.from) === String(me().id) || String(l.to) === String(me().id) || can('approve') ? `<button class="btn sm ghost bad" type="button" data-act="removeLetter" data-id="${l.id}">Remove</button>` : ''}</div></div>`; }
 function vLetters() {
   const d = S.d, m = me(), staff = d.users.filter(u => u.role !== 'family' && u.status === 'active' && String(u.id) !== String(m.id));
   const to = d.letters.filter(l => String(l.to) === String(m.id)), sent = d.letters.filter(l => String(l.from) === String(m.id)), sh = d.letters.filter(l => l.shout);
@@ -381,7 +393,7 @@ function toolCard(t, editMode) {
     <select data-tcat="${t.id}" aria-label="Group">${(set().toolCats || []).map(c => opt(c, c, t.cat)).join('')}</select>
     <div class="chips">${['public', ...SH_ROLES].map(r => `<button class="chip" type="button" data-act="toolRole" data-id="${t.id}" data-r="${r}" aria-pressed="${(t.roles || []).includes(r)}">${r === 'public' ? 'Public' : esc(roleName(r))}</button>`).join('')}</div>
     <label class="row muted"><input type="checkbox" data-tsign="${t.id}" ${t.signin ? 'checked' : ''}> Has its own sign-in</label></div>`;
-  return `<${url ? 'a' : 'div'} class="tool" ${url ? `href="${esc(url)}" target="_blank" rel="noopener"` : ''}>
+  return `<${url ? 'a' : 'div'} class="tool" data-pe-name="tool-${t.id}" ${url ? `href="${esc(url)}" target="_blank" rel="noopener"` : ''}>
     ${S.d ? `<div class="tools-bar"><button class="star" type="button" data-act="pinTool" data-id="${t.id}" aria-pressed="${pin}" aria-label="${pin ? 'Remove from' : 'Add to'} my dash">${ic('star')}</button></div>` : ''}
     <span class="tn" style="padding-right:30px">${esc(t.name)}</span><span class="muted">${esc(t.desc || '')}</span>
     <span class="muted">${url ? (t.signin ? ic('lock') + ' Uses its own sign-in' : ic('out') + ' Opens in a new tab') : 'Not connected yet'}</span></${url ? 'a' : 'div'}>`;
@@ -405,7 +417,7 @@ function vPeople() {
   ${d.rooms.map(r => { const s = staff.filter(u => (u.rooms || []).map(String).includes(String(r.id))); return isStaff() || s.length ? `<div class="card"><div class="ch"><span class="dot" style="--c:${esc(safeColor(r.color))}"></span><h3>${esc(r.name)} <span class="muted">${esc(r.grade || '')}</span></h3></div><div class="cols">${s.map(personCard).join('') || empty('No staff yet.')}</div></div>` : ''; }).join('')}
   ${isStaff() ? `<div class="card"><h3>Everyone on staff</h3><div class="cols" style="margin-top:10px">${staff.map(personCard).join('')}</div></div>` : ''}</div>`;
 }
-function personCard(u) { const p = u.page || {}; return `<button type="button" class="li" style="text-align:left;cursor:pointer;background:#fff" data-person="${u.id}">${av(u.id)}<div style="flex:1"><div class="t">${esc(u.name)}</div><div class="muted">${esc(p.title || roleName(u.role))}</div>${u.email && isStaff() ? `<div class="muted">${esc(u.email)}</div>` : ''}</div></button>`; }
+function personCard(u) { const p = u.page || {}; return `<button type="button" class="li" data-pe-name="person-${u.id}" style="text-align:left;cursor:pointer;background:#fff" data-person="${u.id}">${av(u.id)}<div style="flex:1"><div class="t">${esc(u.name)}</div><div class="muted">${esc(p.title || roleName(u.role))}</div>${u.email && isStaff() ? `<div class="muted">${esc(u.email)}</div>` : ''}</div></button>`; }
 const SWATCH = ['#1f4e79', '#2f7d5b', '#8a4fbf', '#c0561f', '#b3392f', '#0f7c8c', '#6b7a1f', '#a1497a', '#3d3d3d'];
 function vPage() {
   const id = S.page || me().id, u = user(id), mine = String(id) === String(me().id), p = u.page || {};
@@ -710,6 +722,7 @@ async function gateSubmit(ev) {
 function wireSorts() {
   $$('[data-sort]').forEach(box => {
     box.onpointerdown = ev => {
+      if (document.documentElement.classList.contains('pe-on')) return;
       const g = ev.target.closest('.grip'); if (!g) return; const item = g.closest('[data-key]'); if (!item) return;
       ev.preventDefault(); item.classList.add('dragging'); let over = null;
       const move = e => { const el = document.elementFromPoint(e.clientX, e.clientY); const t = el && el.closest('[data-key]'); if (over) over.classList.remove('drop-before'); over = t && t !== item && box.contains(t) ? t : null; if (over) over.classList.add('drop-before'); };

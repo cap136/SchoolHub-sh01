@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SchoolHub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,700&family=Inter:wght@400;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,700&family=Inter:wght@400;600;700&family=Nunito:wght@400;500;700;800;900&family=Atkinson+Hyperlegible:wght@400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="editor.css?v=1">
 <script src="config.js?v=1"></script>
 <script src="core.js?v=4"></script>
 <script src="demo.js?v=4"></script>
@@ -15,6 +16,7 @@
 <div class="demo hide" id="demoBar"></div>
 <header class="top"><div class="wrap">
   <div class="brand"><div class="logo" id="logo"></div><div><h1 id="schoolName">SchoolHub</h1><p id="tagline"></p></div></div>
+  <span id="crumbs"></span>
   <div class="who" id="who"></div>
 </div></header>
 <nav class="tabs" id="tabs" aria-label="Sections"><div class="wrap" role="tablist" id="tabRow"></div></nav>
@@ -25,5 +27,6 @@
 <dialog id="dlg"><form class="card stack" id="dlgForm" method="dialog"></form></dialog>
 <div class="toast hide" id="toast" role="status"></div>
 <script src="app.js?v=4"></script>
+<script src="editor.js?v=1"></script>
 </body>
 </html>
