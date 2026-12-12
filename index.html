@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SchoolHub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,700&family=Inter:wght@400;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=3">
+<script src="config.js?v=1"></script>
+<script src="core.js?v=3"></script>
+<script src="demo.js?v=3"></script>
+</head>
+<body>
+<div class="demo hide" id="demoBar"></div>
+<header class="top"><div class="wrap">
+  <div class="brand"><div class="logo" id="logo"></div><div><h1 id="schoolName">SchoolHub</h1><p id="tagline"></p></div></div>
+  <div class="who" id="who"></div>
+</div></header>
+<nav class="tabs" id="tabs" aria-label="Sections"><div class="wrap" role="tablist" id="tabRow"></div></nav>
+<div class="wrap"><div class="notice hide" id="notice" role="status"></div></div>
+<main class="wrap" id="view"></main>
+<footer id="foot"></footer>
+<div class="gate hide" id="gate"><form class="card stack" id="gateForm" autocomplete="on"></form></div>
+<dialog id="dlg"><form class="card stack" id="dlgForm" method="dialog"></form></dialog>
+<div class="toast hide" id="toast" role="status"></div>
+<script src="app.js?v=3"></script>
+</body>
+</html>

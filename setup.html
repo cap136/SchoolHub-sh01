@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SchoolHub setup: connect a school</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--acc:#1f4e79;--acc2:#e9a23b;--bg:#f6f4ef;--ink:#1d2433;--mute:#5d6678;--line:#e2ddd2;--hl:#ffcf3f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:Fraunces,Georgia,serif;font-weight:650;margin:0;line-height:1.15}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(3vw,14px)}
+header{background:var(--acc);color:#fff;padding:18px 0}
+header p{margin:4px 0 0;opacity:.9}
+.setup{display:flex;gap:12px;flex-wrap:wrap;align-items:end;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin:18px 0}
+.setup label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.setup input{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px;font:inherit;width:240px}
+.progress{display:flex;gap:4px;margin:0 0 14px;flex-wrap:wrap}
+.progress button{flex:1 1 28px;height:10px;border:0;border-radius:99px;background:#d9d4c8;padding:0;cursor:pointer}
+.progress button.done{background:color-mix(in srgb,var(--acc) 45%,#fff)}
+.progress button.on{background:var(--acc)}
+.step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}
+@media (max-width:900px){.step{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}
+.part{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--acc)}
+.card h2{font-size:26px;margin:4px 0 12px}
+ol.do{margin:0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:n}
+ol.do li{display:flex;gap:10px;align-items:flex-start}
+ol.do li::before{counter-increment:n;content:counter(n);flex:none;width:26px;height:26px;border-radius:50%;background:#d0362c;color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center;margin-top:1px}
+.kind{font-size:12px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:4px;white-space:nowrap}
+.k-tap{background:#e6eefb;color:#1f4e79}.k-type{background:#fff1d6;color:#7a4a00}.k-pick{background:#e7f4ee;color:#1d5a40}.k-paste{background:#f3e8fb;color:#5b2a86}
+.why{margin-top:14px;padding:10px 12px;border-radius:12px;background:#f7f5ef;color:var(--mute);font-size:14px}
+.copy{display:flex;gap:8px;align-items:stretch;margin-top:10px}
+.copy code{flex:1;font:13px ui-monospace,Menlo,monospace;background:#f3f1ea;border:1px solid var(--line);border-radius:10px;padding:9px 10px;overflow-wrap:anywhere;user-select:all}
+.btn{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:8px 16px;min-height:44px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.nav{display:flex;gap:10px;align-items:center;margin:18px 0 60px}
+.nav .sp{flex:1}
+/* drawn screens */
+.screen{border-radius:14px;overflow:hidden;border:1px solid #c9c3b5;background:#fff;box-shadow:0 10px 30px #0000001a;font-size:13px;position:relative}
+.chrome{display:flex;gap:8px;align-items:center;background:#e9e6df;padding:8px 10px}
+.dots i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#d9d4c8;margin-right:4px}
+.url{flex:1;background:#fff;border-radius:99px;padding:4px 12px;font-size:12px;color:#444;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.body{padding:16px;min-height:330px;position:relative}
+.hl{outline:3px solid var(--hl);outline-offset:2px;border-radius:6px;box-shadow:0 0 0 6px #ffcf3f55;position:relative}
+.n-wrap{}
+[data-n]{position:relative}
+[data-n]::after{content:attr(data-n);position:absolute;top:-14px;right:-14px;min-width:22px;padding:0 5px;height:22px;border-radius:99px;background:#d0362c;color:#fff;font:700 12px/18px Inter,sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 2px 6px #0004;z-index:3}
+.tap{position:absolute;width:24px;height:24px;border-radius:50%;background:#d0362c;color:#fff;font:700 13px Inter,sans-serif;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 6px #0004;z-index:3;font-style:normal}
+.r{display:flex;gap:8px;align-items:center}
+.mut{color:#777}
+.pill{display:inline-block;border:1px solid #ccc;border-radius:6px;padding:3px 8px;background:#fafafa}
+.green{background:#1f883d;color:#fff;border-color:#1f883d}
+.gbtn{background:#1a73e8;color:#fff;border-color:#1a73e8}
+.menu{position:absolute;background:#fff;border:1px solid #ccc;border-radius:8px;box-shadow:0 6px 18px #0003;padding:6px 0;z-index:2;min-width:180px}
+.menu div{padding:6px 14px}
+.code{font:12px/1.55 ui-monospace,Menlo,monospace;background:#fff}
+.code .ln{color:#aaa;display:inline-block;width:22px}
+.gh-tabs{display:flex;gap:14px;border-bottom:1px solid #ddd;padding:6px 0 8px;margin-bottom:10px;color:#555}
+.side{width:150px;border-right:1px solid #eee;padding-right:10px;display:grid;gap:6px;align-content:start}
+.grid-cells{display:grid;grid-template-columns:30px repeat(5,1fr);border-top:1px solid #e3e3e3;margin-top:8px}
+.grid-cells div{border-right:1px solid #eee;border-bottom:1px solid #eee;height:22px}
+.caption{font-size:13px;color:var(--mute);margin:8px 2px 0}
+.finish{display:grid;gap:12px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Connect a school to SchoolHub</h1><p>One step at a time. The picture on the right shows what your screen should look like, with what to tap numbered in red.</p></div></header>
+<div class="wrap">
+  <div class="setup">
+    <label>Which copy is this? (next free code in your SchoolHub Copies sheet)<input id="code" value="SH01" maxlength="6"></label>
+    <label>Admin's email (who signs in first)<input id="email" type="email" placeholder="you@example.com"></label>
+    <label>School name<input id="school" placeholder="Maple Grove Academy"></label>
+  </div>
+  <div class="progress" id="progress" aria-label="Steps"></div>
+  <div id="stage"></div>
+  <div class="nav"><button class="btn" id="back" type="button">Back</button><span id="count" class="mut"></span><span class="sp"></span><button class="btn pri" id="next" type="button">Next</button></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const V = () => {
+  const code = ($('#code').value || 'SH01').trim().toUpperCase();
+  const repo = 'SchoolHub-' + code.toLowerCase();
+  return { code, repo, site: `https://cap136.github.io/${repo}/`, email: ($('#email').value || 'you@example.com').trim(), school: ($('#school').value || 'Your School').trim() };
+};
+const T = (n, top, left) => `<i class="tap" style="top:${top}px;left:${left}px">${n}</i>`;
+const tap = t => `<span class="kind k-tap">Tap</span>${t}`, type = t => `<span class="kind k-type">Type</span>${t}`, pick = t => `<span class="kind k-pick">Pick</span>${t}`, paste = t => `<span class="kind k-paste">Paste</span>${t}`;
+const copy = (text, label) => `<div class="copy"><code>${esc(text)}</code><button class="btn" type="button" data-copy="${esc(text)}">${label || 'Copy'}</button></div>`;
+const copyFile = (path, label) => `<div class="copy"><code>The whole ${esc(path)} file</code><button class="btn pri" type="button" data-file="${esc(path)}">${label}</button></div>`;
+const browser = (url, body, h) => `<div class="screen"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">${esc(url)}</span></div><div class="body" style="${h ? 'min-height:' + h + 'px' : ''}">${body}</div></div>`;
+const ghTop = (repo, tab) => `<div class="r" style="justify-content:space-between"><b>cap136 / ${esc(repo)}</b><span class="pill">Public</span></div><div class="gh-tabs"><span ${tab === 'code' ? 'style="color:#000;font-weight:700"' : ''}>Code</span><span>Issues</span><span>Pull requests</span><span>Actions</span><span ${tab === 'settings' ? 'style="color:#000;font-weight:700"' : ''}>Settings</span></div>`;
+const sheetTop = (title, hlTitle, hlMenu) => `<div class="r"><span style="width:22px;height:22px;background:#0f9d58;border-radius:4px;display:inline-block"></span><span class="${hlTitle ? 'hl' : ''}" ${hlTitle ? 'data-n="3·4"' : ''} style="font-size:16px">${esc(title)}</span><span style="flex:1"></span><span ${hlTitle ? 'data-n="2"' : ''} style="width:26px;height:26px;border-radius:50%;background:#1f4e79;color:#fff;display:grid;place-items:center;font-weight:700">C</span></div>
+  <div class="r mut" style="gap:12px;margin:6px 0 0 30px">File Edit View Insert Format Data Tools <span class="${hlMenu ? 'hl' : ''}" ${hlMenu ? 'data-n="1"' : ''} style="color:#000">Extensions</span> Help</div><div class="grid-cells">${'<div></div>'.repeat(48)}</div>`;
+const scriptTop = (files, active, extraBar, nPlus, nFile) => `<div class="r" style="border-bottom:1px solid #eee;padding-bottom:8px"><span style="width:20px;height:20px;background:#4285f4;border-radius:4px;display:inline-block"></span><b>Untitled project</b><span style="flex:1"></span>${extraBar || '<span class="pill gbtn">Deploy ▾</span>'}</div>
+  <div class="r" style="align-items:stretch;margin-top:8px"><div class="side"><div class="r" style="justify-content:space-between"><b>Files</b><span class="pill ${nPlus ? 'hl' : ''}" ${nPlus ? 'data-n="' + nPlus + '"' : ''}>+</span></div>${files.map(f => `<div class="${f === active ? 'pill' : ''} ${f === active && nFile ? 'hl' : ''}" ${f === active && nFile ? 'data-n="' + nFile + '"' : ''}>${f}</div>`).join('')}</div><div style="flex:1;padding-left:10px">`;
+
+function steps() {
+  const v = V();
+  return [
+    { part: 'Part 1 · Make the school\'s copy of the site', title: 'Turn on "Template repository" (only the first time)',
+      do: [tap(`Open your SchoolHub settings (link below).`), tap('the box next to <b>Template repository</b> so it has a check mark. It saves by itself.')],
+      copy: copy('https://github.com/cap136/SchoolHub/settings', 'Copy link'),
+      why: 'This adds a "Use this template" button, so every school copy starts from the same clean SchoolHub. If the box is already checked, tap Next.',
+      screen: browser('github.com/cap136/SchoolHub/settings', ghTop('SchoolHub', 'settings') + `<b style="font-size:15px">General</b><div style="margin:10px 0">Repository name<br><span class="pill" style="width:200px">SchoolHub</span> <span class="pill">Rename</span></div><div class="r hl" data-n="2" style="padding:8px;width:fit-content"><span style="width:16px;height:16px;border:2px solid #1f883d;background:#1f883d;color:#fff;display:grid;place-items:center;border-radius:3px;font-size:11px">✓</span><span><b>Template repository</b><br><span class="mut">Template repositories let users generate new repositories</span></span></div>`) },
+
+    { part: 'Part 1 · Make the school\'s copy of the site', title: 'Use the template to make a new repository',
+      do: [tap('the Code tab on SchoolHub.'), tap('the green <b>Use this template</b> button (top right).'), pick('<b>Create a new repository</b> from the little list.')],
+      copy: copy('https://github.com/cap136/SchoolHub', 'Copy link'),
+      screen: browser('github.com/cap136/SchoolHub', ghTop('SchoolHub', 'code') + `<div class="r" style="justify-content:flex-end"><span class="pill green hl" data-n="2">Use this template ▾</span></div><div class="menu" style="right:24px;top:118px"><div class="hl" data-n="3">Create a new repository</div><div>Open in a codespace</div></div><div style="margin-top:46px" class="mut">app.js<br>app.css<br>config.js<br>core.js<br>folder apps-script</div>`) },
+
+    { part: 'Part 1 · Make the school\'s copy of the site', title: `Name it ${v.repo}`,
+      do: [type(`<b>${esc(v.repo)}</b> in the Repository name box (copy it below).`), pick('<b>Public</b> (it is already picked).'), tap('the green <b>Create repository</b> button at the bottom.')],
+      copy: copy(v.repo, 'Copy name'),
+      why: 'The site itself is public, like your other GitHub sites. The school\'s people and posts never live on GitHub. They stay in the school\'s Google Sheet.',
+      screen: browser('github.com/new?template_name=SchoolHub', `<b style="font-size:16px">Create a new repository</b><div class="mut">Template: cap136/SchoolHub</div><div class="r" style="margin:14px 0"><span class="pill">cap136 ▾</span> / <span class="pill hl" data-n="1" style="width:200px">${esc(v.repo)}</span></div><div class="r"><span class="hl" data-n="2" style="padding:2px 6px">◉ Public</span><span class="mut">○ Private</span></div><div style="margin-top:70px;text-align:right"><span class="pill green hl" data-n="3">Create repository</span></div>`) },
+
+    { part: 'Part 1 · Make the school\'s copy of the site', title: 'Turn on GitHub Pages for the copy',
+      do: [tap(`<b>Settings</b> on ${esc(v.repo)}, then <b>Pages</b> in the left list (or use the link below).`), tap('the button that says <b>None</b> under Branch.'), pick('<b>main</b> from the list.'), tap('<b>Save</b>.')],
+      copy: copy(`https://github.com/cap136/${v.repo}/settings/pages`, 'Copy link'),
+      why: `In a minute or two the school's site will be at ${v.site}. It will show the sample school until Part 3.`,
+      screen: browser(`github.com/cap136/${v.repo}/settings/pages`, ghTop(v.repo, 'settings') + `<div class="r" style="align-items:flex-start"><div class="side"><span>General</span><span>Branches</span><span class="hl" data-n="1" style="font-weight:700">Pages</span></div><div style="padding-left:12px"><b>Build and deployment</b><div class="mut" style="margin:6px 0">Branch</div><div class="r"><span class="pill hl" data-n="2·3">main ▾</span><span class="pill">/ (root) ▾</span><span class="pill hl" data-n="4">Save</span></div></div></div>`) },
+
+    { part: 'Part 2 · Make the school\'s Google Sheet', title: 'Make a new sheet in your BCBA account',
+      do: [tap('the link below. It opens a brand-new blank sheet.'), tap('your picture (top right) and make sure it is your <b>BCBA</b> account. If not, switch accounts and open the link again.'), tap('<b>Untitled spreadsheet</b> (top left).'), type(`the name below, then tap off it to save.`)],
+      copy: copy('https://sheets.new', 'Copy link') + copy(`SchoolHub – ${v.code} – ${v.school}`, 'Copy name'),
+      screen: browser('docs.google.com/spreadsheets', sheetTop(`SchoolHub – ${v.code} – ${v.school}`, true, false) + ``) },
+
+    { part: 'Part 2 · Make the school\'s Google Sheet', title: 'Open Apps Script',
+      do: [tap('<b>Extensions</b> in the menu bar.'), pick('<b>Apps Script</b>. It opens in a new tab.')],
+      why: 'If Apps Script will not open because you are signed in to two Google accounts, open the sheet in a Chrome profile (or window) signed in to only your BCBA account.',
+      screen: browser('docs.google.com/spreadsheets', sheetTop(`SchoolHub – ${v.code} – ${v.school}`, false, true) + `<div class="menu" style="left:300px;top:62px"><div>Add-ons</div><div class="hl" data-n="2">Apps Script</div><div>AppSheet</div></div>`) },
+
+    { part: 'Part 2 · Make the school\'s Google Sheet', title: 'Paste in Code.gs',
+      do: [tap('inside the code box, then press <b>Cmd + A</b> (Mac) or <b>Ctrl + A</b> to select what is there, and press <b>Delete</b>.'), tap('<b>Copy Code.gs</b> below.'), paste('it into the empty code box (<b>Cmd + V</b> or <b>Ctrl + V</b>).')],
+      copy: copyFile('apps-script/Code.gs', 'Copy Code.gs'),
+      screen: browser('script.google.com', scriptTop(['Code.gs'], 'Code.gs') + `<div class="code hl" data-n="1·3" style="padding:6px"><span class="ln">1</span>/**<br><span class="ln">2</span> * SchoolHub — Apps Script backend (v1.0)<br><span class="ln">3</span> *<br><span class="ln">…</span> <span class="mut">(the whole file, about 170 lines)</span></div></div></div>`) },
+
+    { part: 'Part 2 · Make the school\'s Google Sheet', title: 'Put in the admin\'s email',
+      do: [tap('Cmd + F (or Ctrl + F) and search for <b>ADMIN_EMAIL</b>. It is near the top.'), type(`the admin's email between the quotes, so the line looks exactly like the one below.`), type('the admin\'s name the same way on the next line.')],
+      copy: copy(`const ADMIN_EMAIL = '${v.email}';`, 'Copy line') + copy(`const ADMIN_NAME = 'School Admin';`, 'Copy line'),
+      why: 'This is the person who gets the first sign-in. Add your email and name in the boxes at the top of this page and the lines above fill in for you.',
+      screen: browser('script.google.com', scriptTop(['Code.gs'], 'Code.gs') + `<div class="code" style="padding:6px"><span class="ln">24</span><br><span class="ln">25</span>const SHEET_ID = '';<br><span class="ln">26</span><span class="hl" data-n="2">const ADMIN_EMAIL = '${esc(v.email)}';</span><br><span class="ln">27</span><span class="hl" data-n="3">const ADMIN_NAME = 'School Admin';</span></div></div></div>`) },
+
+    { part: 'Part 2 · Make the school\'s Google Sheet', title: 'Add a second file named Core',
+      do: [tap('the <b>+</b> next to <b>Files</b>.'), pick('<b>Script</b>.'), type('<b>Core</b> and press Enter (Apps Script adds the .gs).'), tap('inside the new Core.gs code box, select all and delete what is there.'), paste('core.js from the button below.')],
+      copy: copyFile('core.js', 'Copy core.js'),
+      why: 'Core holds the rules for who can see what. It is the same file the website uses, so the site and the sheet always agree.',
+      screen: browser('script.google.com', scriptTop(['Code.gs', 'Core.gs'], 'Core.gs', '', 1, 3) + `<div class="code hl" data-n="4·5" style="padding:6px"><span class="ln">1</span>/* ====================<br><span class="ln">2</span>   SchoolHub core: the rules for who can see<br><span class="ln">…</span> <span class="mut">(the whole core.js file)</span></div></div></div><div class="menu" style="left:150px;top:74px"><div class="hl" data-n="2">Script</div><div>HTML</div><div>Library</div></div>`) },
+
+    { part: 'Part 2 · Make the school\'s Google Sheet', title: 'Save, then run setup',
+      do: [tap('the <b>Save</b> icon (a little disk) above the code, or press Cmd + S.'), tap('the function list next to <b>Debug</b>.'), pick('<b>setup</b> from the list.'), tap('<b>Run</b>.')],
+      screen: browser('script.google.com', scriptTop(['Code.gs', 'Core.gs'], 'Code.gs', `<span class="pill hl" data-n="1">Save</span><span class="pill hl" data-n="4">Run</span><span class="pill">Debug</span><span class="pill hl" data-n="2">setup ▾</span><span class="pill gbtn">Deploy ▾</span>`) + `<div class="code" style="padding:6px"><span class="ln">…</span><br><span class="ln">120</span><b>function setup() {</b><br><span class="ln">121</span>  const db = load_();</div></div></div><div class="menu" style="right:80px;top:44px"><div>doGet</div><div>doPost</div><div class="hl" data-n="3">setup</div></div>`) },
+
+    { part: 'Part 2 · Make the school\'s Google Sheet', title: 'Give the script permission (it is your own)',
+      do: [tap('<b>Review permissions</b>.'), pick('your <b>BCBA</b> account.'), tap('<b>Advanced</b> (small grey words) on the "Google hasn\'t verified this app" screen.'), tap('<b>Go to Untitled project (unsafe)</b>.'), tap('<b>Allow</b> (scroll down if you do not see it).')],
+      why: 'Google shows the "not verified" warning for any script you write yourself. This one is yours: it only reads and writes this sheet and keeps photos in a private Drive folder.',
+      screen: browser('accounts.google.com', `<div style="max-width:380px;margin:10px auto;border:1px solid #ddd;border-radius:10px;padding:16px"><b style="font-size:15px">Google hasn't verified this app</b><p class="mut">The app is requesting access to sensitive info in your Google Account…</p><span class="hl mut" data-n="3" style="padding:2px 4px">Advanced</span><p style="margin:10px 0 4px" class="mut">Continue only if you understand the risks…</p><span class="hl" data-n="4" style="color:#1a73e8;padding:2px 4px">Go to Untitled project (unsafe)</span><div style="text-align:right;margin-top:14px"><span class="pill gbtn hl" data-n="5">Allow</span></div></div>`) },
+
+    { part: 'Part 2 · Make the school\'s Google Sheet', title: 'Copy the admin\'s one-time PIN',
+      do: [tap('the <b>Execution log</b> at the bottom (it opens by itself after Run).'), type('the 6-number PIN somewhere safe, like a note on your phone.')],
+      why: `The log line looks like the one in the picture. The admin signs in with ${esc(v.email)} and that PIN, then picks their own PIN. If you lose it, run setup again only after deleting the admin row in the People tab.`,
+      screen: browser('script.google.com', scriptTop(['Code.gs', 'Core.gs'], 'Code.gs') + `<div class="code" style="padding:6px;min-height:80px"><span class="ln">120</span>function setup() {</div><div style="border-top:1px solid #ddd;margin-top:8px;padding-top:6px"><b data-n="1">Execution log</b><div class="code">9:41 AM Notice Execution started<br><span class="hl" data-n="2">9:41 AM Info First admin: ${esc(v.email)}  One-time PIN: 482913</span><br>9:41 AM Notice Execution completed</div></div></div></div>`) },
+
+    { part: 'Part 2 · Make the school\'s Google Sheet', title: 'Deploy it as a web app',
+      do: [tap('<b>Deploy</b> (blue, top right), then <b>New deployment</b>.'), tap('the gear next to "Select type", then pick <b>Web app</b>.'), pick('<b>Me</b> under Execute as.'), pick('<b>Anyone</b> under Who has access.'), tap('<b>Deploy</b>. If it asks for permission again, do the same as before.'), tap('<b>Copy</b> under Web app URL. It ends in <b>/exec</b>.')],
+      why: '"Anyone" lets the website talk to the script. It does not open the sheet to anyone: the script only answers people who sign in with an email and PIN, and only with what their role can see.',
+      screen: browser('script.google.com', `<div style="max-width:430px;margin:0 auto;border:1px solid #ddd;border-radius:10px;padding:14px"><b style="font-size:15px">New deployment</b><div class="r" style="margin:10px 0"><span class="pill hl" data-n="2">gear</span> Select type: <b>Web app</b></div><div>Execute as<br><span class="pill hl" data-n="3" style="width:100%">Me (${esc(v.email.includes('@') ? 'BCBA account' : 'you')})</span></div><div style="margin-top:8px">Who has access<br><span class="pill hl" data-n="4" style="width:100%">Anyone</span></div><div style="text-align:right;margin-top:10px"><span class="pill gbtn hl" data-n="5">Deploy</span></div><div style="margin-top:10px;border-top:1px solid #eee;padding-top:8px">Web app URL<div class="r"><span class="pill" style="flex:1;overflow:hidden;white-space:nowrap">https://script.google.com/macros/s/AKfy…/exec</span><span class="pill hl" data-n="6">Copy</span></div></div></div>`) },
+
+    { part: 'Part 3 · Connect the site to the sheet', title: 'Paste the web app link into config.js',
+      do: [tap(`the link below to open config.js in ${esc(v.repo)} for editing.`), tap('between the two quotes after <b>api:</b> (right now it says <b>api: \'\'</b>).'), paste('your web app link there, so it looks like the line below with your own link.'), tap('the green <b>Commit changes…</b> button, then <b>Commit changes</b> again.')],
+      copy: copy(`https://github.com/cap136/${v.repo}/edit/main/config.js`, 'Copy link'),
+      why: "The line should end up like: api: 'https://script.google.com/macros/s/…/exec'. Keep the quote marks on both sides of the link and the comma after.",
+      screen: browser(`github.com/cap136/${v.repo}/edit/main/config.js`, `<div class="r" style="justify-content:space-between"><b>${esc(v.repo)} / config.js</b><span class="pill green hl" data-n="4">Commit changes…</span></div><div class="code" style="margin-top:10px;border:1px solid #ddd;border-radius:8px;padding:8px"><span class="ln">8</span>window.SH_CONFIG = {<br><span class="ln">9</span>  api: '<span class="hl" data-n="2·3">https://script.google.com/macros/s/AKfy…/exec</span>'<br><span class="ln">10</span>};</div>`) },
+
+    { part: 'Part 3 · Connect the site to the sheet', title: 'Sign in as the admin',
+      do: [tap('the school\'s site link below. Wait a minute or two after committing, then refresh.'), tap('<b>Staff and family sign-in</b>.'), type('the admin email and the one-time PIN from the log, then tap <b>Sign in</b>.'), type('a new PIN (4 to 8 numbers) twice and tap <b>Save my PIN</b>.')],
+      copy: copy(v.site, 'Copy link'),
+      why: 'If it still shows the sample school (the dark "Sample school" bar), the new config.js has not loaded yet. Wait a minute and refresh.',
+      screen: browser(v.site.replace('https://', ''), `<div style="background:#1f4e79;color:#fff;margin:-12px -12px 12px;padding:14px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">${esc(v.school)}</b><span class="pill hl" data-n="2" style="background:#e9a23b;border-color:#e9a23b">Staff and family sign-in</span></div><div style="max-width:300px;margin:0 auto;border:1px solid #ddd;border-radius:12px;padding:14px"><b>Sign in</b><div style="margin-top:8px">Email<br><span class="pill hl" data-n="3" style="width:100%">${esc(v.email)}</span></div><div style="margin-top:8px">PIN<br><span class="pill hl" style="width:100%">••••••</span></div><div style="margin-top:10px"><span class="pill gbtn">Sign in</span></div></div>`) },
+
+    { part: 'Part 3 · Connect the site to the sheet', title: 'Log it in your SchoolHub Copies sheet',
+      do: [tap('the tracker link below.'), type(`in the ${esc(v.code)} row: the school, contact person and email, and today's date under Started.`), pick('<b>Active</b> under Status and <b>Connected</b> under Connected?.'), paste('the school\'s sheet link under School\'s sheet, and the site link under Live link.')],
+      copy: copy('https://docs.google.com/spreadsheets/d/1mxRCC7er-k3mpUajHE6ByIk9HtVN7eRI_CW-4PBmHr0/edit', 'Copy link') + copy(v.site, 'Copy site link'),
+      why: 'Your All Demos sheet picks this up by itself.',
+      screen: browser('docs.google.com/spreadsheets', `<b>SchoolHub Copies (Demo and Pilot Schools)</b><table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:12px"><tr style="background:#d8e5f9"><th>Code</th><th>Repository</th><th>Group or site</th><th>Status</th><th style="background:#fce7c6">Connected?</th></tr><tr><td>MAIN</td><td>SchoolHub</td><td>Everyone</td><td>Active</td><td>Sample mode</td></tr><tr class="hl"><td><span data-n="2">${esc(v.code)}</span></td><td>${esc(v.repo)}</td><td>${esc(v.school)}</td><td><span data-n="3">Active ▾</span></td><td>Connected ▾</td></tr></table>`) },
+
+    { part: 'Done', title: 'What you should have now', finish: true,
+      do: [`<b>A site:</b> ${esc(v.site)} with ${esc(v.school)}'s name, no sample bar, and you signed in as the admin.`, '<b>A sheet</b> in your BCBA Drive with tabs People, Classrooms, Posts, Replies, Reactions, Letters, Messages, Calendar, Announcements, Tools, Groups, Spaces, Bookings and Settings, plus a private "SchoolHub Photos" folder.', '<b>Next on the site:</b> Admin → Overview → Getting started: school name, classrooms, staff, tools, then families.'],
+      screen: browser(v.site.replace('https://', ''), `<div style="background:#1f4e79;color:#fff;margin:-12px -12px 0;padding:14px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">${esc(v.school)}</b><span style="opacity:.85">Admin · Sign out</span></div><div class="r mut" style="gap:14px;border-bottom:1px solid #eee;padding:8px 0;margin-bottom:10px"><b style="color:#1f4e79">Dash</b>Staff Feed · Family Feed · Letters · Groups · Messages · Calendar · Tools · People · Admin</div><div style="border:1px solid #eee;border-radius:12px;padding:12px;background:#f4f7fb"><b style="font-size:18px;font-family:Fraunces,serif">Good morning</b><div class="r" style="margin-top:8px"><span class="pill">0 new messages</span><span class="pill">0 to approve</span><span class="pill">0 events today</span></div></div><div class="r" style="margin-top:10px;align-items:stretch"><div style="flex:1;border:1px solid #eee;border-radius:12px;padding:10px"><b>Getting started</b><div class="mut">To do · Put in your school's name<br>To do · Add your classrooms<br>To do · Add your staff</div></div><div style="flex:1;border:1px solid #eee;border-radius:12px;padding:10px"><b>Announcements</b><div class="mut">No announcements.</div></div></div>`) }
+  ];
+}
+
+const SK = (location.pathname.split('/')[1] || 'site').toLowerCase() + ':sh_setup';
+let i = 0;
+try { const s = JSON.parse(localStorage.getItem(SK) || '{}'); ['code', 'email', 'school'].forEach(k => s[k] && ($('#' + k).value = s[k])); i = s.i || 0; } catch (e) { }
+function save() { try { localStorage.setItem(SK, JSON.stringify({ code: $('#code').value, email: $('#email').value, school: $('#school').value, i })); } catch (e) { } }
+function render() {
+  const S = steps(); i = Math.max(0, Math.min(i, S.length - 1)); const s = S[i];
+  $('#progress').innerHTML = S.map((x, n) => `<button type="button" class="${n === i ? 'on' : n < i ? 'done' : ''}" data-go="${n}" aria-label="Step ${n + 1}: ${esc(x.title)}"></button>`).join('');
+  $('#stage').innerHTML = `<div class="step"><div class="card"><div class="part">${s.part}</div><h2>${s.finish ? '' : `Step ${i + 1}. `}${esc(s.title)}</h2><ol class="do">${s.do.map(d => `<li><span>${d}</span></li>`).join('')}</ol>${s.copy || ''}${s.why ? `<div class="why">${s.why}</div>` : ''}</div><div>${s.screen}<p class="caption">${s.finish ? 'The finished school site.' : 'What your screen should look like. Yellow is what changes; red numbers match the steps on the left.'}</p></div></div>`;
+  $('#count').textContent = `Step ${i + 1} of ${S.length}`;
+  $('#back').disabled = i === 0; $('#next').textContent = i === S.length - 1 ? 'Start over' : 'Next';
+  save();
+}
+$('#back').onclick = () => { i--; render(); scrollTo(0, 0); };
+$('#next').onclick = () => { i = i === steps().length - 1 ? 0 : i + 1; render(); scrollTo(0, 0); };
+document.addEventListener('click', async e => {
+  const g = e.target.closest('[data-go]'); if (g) { i = +g.dataset.go; render(); return; }
+  const b = e.target.closest('[data-copy],[data-file]'); if (!b) return;
+  const old = b.textContent;
+  try {
+    const text = b.dataset.copy != null ? b.dataset.copy : await (await fetch(b.dataset.file + '?t=' + Date.now())).text();
+    await navigator.clipboard.writeText(text); b.textContent = 'Copied';
+  } catch (err) { b.textContent = 'Could not copy'; }
+  setTimeout(() => b.textContent = old, 1800);
+});
+['code', 'email', 'school'].forEach(k => $('#' + k).addEventListener('input', () => { const a = document.activeElement; render(); a.focus(); }));
+addEventListener('keydown', e => { if (/INPUT/.test(document.activeElement.tagName)) return; if (e.key === 'ArrowRight') $('#next').click(); if (e.key === 'ArrowLeft' && i > 0) $('#back').click(); });
+render();
+</script>
+</body>
+</html>
