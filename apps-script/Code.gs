@@ -1,5 +1,7 @@
 /**
- * SchoolHub — Apps Script backend (v1.3, 2026-12-12)
+ * SchoolHub — Apps Script backend (v1.4, 2026-12-12)
+ * v1.4: Start Here tab in the sheet (what each tab is, what is safe to change, links, common fixes).
+ *       SchoolHub menu → Refresh Start Here. setup() makes it too. Put the site link in SITE_URL.
  * v1.3: Edit page (page editor): Page Edits and Page Pictures tabs.
  * v1.2: Spaces (room booking, from Spacebook): Spaces and Bookings tabs. Dates and times are kept as plain text.
  *
@@ -25,6 +27,7 @@
 const SHEET_ID = '';           // leave blank when the script is made from the sheet
 const ADMIN_EMAIL = 'you@yourschool.org';
 const ADMIN_NAME = 'School Admin';
+const SITE_URL = 'https://cap136.github.io/SchoolHub-sh01/';           // this school's site, for example https://cap136.github.io/SchoolHub-sh01/
 
 function book_() { return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActive(); }
 const TAB_NAMES = { users: 'People', rooms: 'Classrooms', posts: 'Posts', comments: 'Replies', reacts: 'Reactions', letters: 'Letters', msgs: 'Messages', events: 'Calendar', news: 'Announcements', tools: 'Tools', groups: 'Groups', spaces: 'Spaces', bookings: 'Bookings', pageedits: 'Page Edits', pagepics: 'Page Pictures' };
@@ -168,6 +171,136 @@ function setup() {
   if (!db.spaces.length) { db.spaces = ['Gym', 'Library', 'Art Room', 'Sensory Room'].map((n, i) => ({ id: Utilities.getUuid(), name: n, color: ['#1f4e79', '#2f7d5b', '#c0561f', '#8a4fbf'][i], ord: i, notes: '' })); db._dirty.spaces = 1; }
   save_(db);
   const del = book_().getSheetByName('Sheet1'); if (del && del.getLastRow() === 0 && book_().getSheets().length > 1) book_().deleteSheet(del);
+  startHere();
+}
+
+/* ---------- Start Here tab: a guide to this sheet for whoever opens it ---------- */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('SchoolHub')
+    .addItem('Refresh Start Here page', 'startHere')
+    .addItem('Open the school site', 'openSite_')
+    .addToUi();
+}
+function openSite_() {
+  const url = SITE_URL || '';
+  const html = url ? '<p style="font:14px Arial">Opening the site… If nothing opens, <a href="' + url + '" target="_blank">tap here</a>.</p><script>window.open(' + JSON.stringify(url) + ',"_blank");google.script.host.close();</script>'
+    : '<p style="font:14px Arial">Put the site link in SITE_URL at the top of Code.gs first.</p>';
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(320).setHeight(90), 'School site');
+}
+
+function startHere() {
+  const ss = book_(), NAME = 'Start Here';
+  let sh = ss.getSheetByName(NAME);
+  if (!sh) sh = ss.insertSheet(NAME, 0); else { sh.clear(); sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart(); }
+  ss.setActiveSheet(sh); ss.moveActiveSheet(1);
+
+  let set = {}; try { set = load_().settings || {}; } catch (e) { set = shDefaults(); }
+  const school = set.name || 'Your School', acc = /^#[0-9a-f]{6}$/i.test(set.accent || '') ? set.accent : '#1f4e79';
+  const soft = '#f6f4ef', line = '#e2ddd2', ok = '#e7f4ee', no = '#fbe9e7', mid = '#fff3e0';
+  let webApp = ''; try { webApp = ScriptApp.getService().getUrl() || ''; } catch (e) { }
+  let photos = ''; try { photos = folder_().getUrl(); } catch (e) { }
+  const site = SITE_URL || '';
+  const link = (url, text) => url ? '=HYPERLINK("' + url.replace(/"/g, '') + '","' + String(text).replace(/"/g, "'") + '")' : 'Not set yet';
+
+  const rows = [], fmt = [];   // fmt: [row, kind]
+  const add = (cells, kind) => { while (cells.length < 3) cells.push(''); rows.push(cells); if (kind) fmt.push([rows.length, kind]); };
+
+  add([school + ' – SchoolHub sheet'], 'title');
+  add(['This sheet is where the school\'s SchoolHub site keeps everything: people, classrooms, posts, messages, the calendar and settings. Most of the time you never need to open it. Do your work on the site, and use this page when you need a link, want to check something, or something goes wrong.'], 'lead');
+  add([''], 'gap');
+
+  add(['Links'], 'h');
+  add(['The school site', link(site, site || 'site'), 'Where staff and families sign in. Admins change almost everything from Admin on the site.']);
+  add(['Step-by-step setup (with pictures)', link(site ? site + 'setup.html' : '', 'setup guide'), 'Making the site, connecting this sheet, and copying SchoolHub for another school.']);
+  add(['This sheet\'s web app link', link(webApp, webApp ? 'web app link' : ''), 'The link that goes in config.js on GitHub (api: \'...\'). It stays the same when you deploy a new version.']);
+  add(['Private photos folder', link(photos, 'SchoolHub Photos'), 'Photos from posts. Keep this folder private. The site only shows them to people allowed to see the post.']);
+  add(['Apps Script (the code)', 'Extensions → Apps Script', 'Code.gs and Core.gs live there. Only change them when you are updating SchoolHub.']);
+  add([''], 'gap');
+
+  add(['Do these on the site, not in this sheet'], 'h');
+  add(['To do this…', 'Go here on the site', 'Why'], 'th');
+  [['Add, remove or change a person', 'Admin → People', 'The site makes their one-time PIN and keeps their classrooms right.'],
+   ['Someone forgot their PIN or is locked out', 'Admin → People → New PIN', 'PINs are scrambled in this sheet, so they cannot be read or typed here.'],
+   ['Approve join requests and posts', 'Admin → Approvals (or the dash)', ''],
+   ['Add or rename classrooms', 'Admin → Classrooms', ''],
+   ['School name, colours, logo, contact', 'Admin → Look and contact (or tap the text)', ''],
+   ['Turn features on or off', 'Admin → Features', ''],
+   ['Rename roles, change what each role can do', 'Admin → Roles', ''],
+   ['Announcements and calendar events', 'Admin → Announcements, and Calendar', ''],
+   ['Tools and their links', 'Tools → Edit tools', ''],
+   ['Rooms people can book', 'Admin → Spaces', ''],
+   ['Welcome, first steps, links and FAQ for new people', 'Start here (tap any text)', ''],
+   ['Change how a page looks', 'Edit page (top of the site)', '']
+  ].forEach(r => add(r, 'tr'));
+  add([''], 'gap');
+
+  add(['What each tab holds'], 'h');
+  add(['Tab', 'What is in it', 'Change it by hand?'], 'th');
+  const T = [
+    ['Start Here', 'This page. SchoolHub → Refresh Start Here page rebuilds it with the newest links.', 'Yes. It is only a guide.', 'ok'],
+    ['Settings', 'School name, colours, features, roles, the dash layout and the Start here page, saved as code-like text.', 'No. Use Admin on the site. One missing bracket can stop the site loading.', 'no'],
+    ['People', 'Every staff and family account, their role, classrooms and child. PINs are scrambled.', 'Only to fix a typo in a name or email. Never change id, pin, salt or token.', 'mid'],
+    ['Classrooms', 'Classroom names, grades and colours.', 'Names and grades are fine. Do not change id.', 'mid'],
+    ['Posts, Replies, Reactions', 'The staff feed, family feed and group posts, with replies and reactions.', 'No. Remove or edit posts on the site.', 'no'],
+    ['Letters, Messages', 'Staff letters and shout-outs, and family messages.', 'No. These are private conversations; read only.', 'no'],
+    ['Calendar, Announcements', 'Events and announcements and who sees them.', 'Better on the site. If you must: dates as 2026-01-15, times as 13:30.', 'mid'],
+    ['Tools', 'The tool network: names, links, groups and which roles see each.', 'Better on the site (Tools → Edit tools).', 'mid'],
+    ['Groups', 'Collab groups and their members.', 'No. Use Groups on the site.', 'no'],
+    ['Spaces, Bookings', 'Rooms people can book, and the bookings and requests.', 'No. Use Spaces on the site.', 'no'],
+    ['Page Edits, Page Pictures', 'Changes made with Edit page.', 'No. Use Edit page on the site.', 'no']
+  ];
+  T.forEach(r => add(r.slice(0, 3), 'tab-' + r[3]));
+  add([''], 'gap');
+
+  add(['Good to know'], 'h');
+  [['Do not rename, reorder or delete the tabs or the top row of any tab.', 'The site finds everything by those names. You can add your own columns at the far right; the site leaves them alone.'],
+   ['Do not share this sheet with staff or families.', 'Anyone with this sheet can see every email, message and post. People use the site, which only shows them what they are allowed to see.'],
+   ['Undo a mistake', 'File → Version history → See version history. Pick a time before the mistake and Restore this version.'],
+   ['Make a backup', 'File → Make a copy. Keep it in the school\'s own Google account; it holds private information.'],
+   ['Copy SchoolHub for another school', 'Start a brand new sheet for that school (see the setup guide). Never reuse this one: every school keeps its own people and posts.']
+  ].forEach(r => add([r[0], r[1]], 'note'));
+  add([''], 'gap');
+
+  add(['If something goes wrong'], 'h');
+  add(['What you see', 'What to do', ''], 'th');
+  [['The site says "The school sheet is not answering."', 'In Apps Script: Deploy → Manage deployments. Check it is a Web app, Execute as Me, Who has access Anyone. Check the link in config.js matches the web app link above.'],
+   ['I pasted new code but the site did not change.', 'Deploy → Manage deployments → pencil → Version: New version → Deploy. Saving the code alone does not update the site.'],
+   ['Google asks for permission again.', 'Normal after new code. Run any function once (for example startHere), tap Review permissions, pick the school account and Allow.'],
+   ['Someone sees "Too many tries."', 'Five wrong PINs locks the account for 15 minutes. Wait, or give them a New PIN from Admin → People.'],
+   ['A post or person disappeared.', 'Removing a person on the site also removes what they posted. Use File → Version history to look back if it was a mistake.'],
+   ['A date shows the wrong day or as a number.', 'Change it on the site. If typed here, use 2026-01-15 for dates and 13:30 for times.']
+  ].forEach(r => add([r[0], r[1]], 'note'));
+  add([''], 'gap');
+  add(['SchoolHub ' + (typeof SH_VERSION !== 'undefined' ? 'v' + SH_VERSION : '') + ' · Start Here refreshed ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'MMM d, yyyy h:mm a')], 'foot');
+
+  if (sh.getMaxRows() < rows.length + 2) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 2 - sh.getMaxRows());
+  if (sh.getMaxColumns() < 3) sh.insertColumnsAfter(sh.getMaxColumns(), 3 - sh.getMaxColumns());
+  sh.getRange(1, 1, rows.length, 3).setValues(rows);
+  sh.setColumnWidth(1, 300); sh.setColumnWidth(2, 360); sh.setColumnWidth(3, 460);
+  const extraC = sh.getMaxColumns() - 3; if (extraC > 0) sh.deleteColumns(4, extraC);
+  const extraR = sh.getMaxRows() - rows.length - 2; if (extraR > 0) sh.deleteRows(rows.length + 3, extraR);
+  sh.setHiddenGridlines(true);
+  const all = sh.getRange(1, 1, rows.length, 3);
+  all.setFontFamily('Arial').setFontSize(11).setVerticalAlignment('top').setWrap(true).setFontColor('#1d2433');
+  fmt.forEach(([r, k]) => {
+    const row = sh.getRange(r, 1, 1, 3);
+    if (k === 'title') { row.merge().setFontSize(22).setFontWeight('bold').setBackground(acc).setFontColor('#ffffff'); sh.setRowHeight(r, 52); row.setVerticalAlignment('middle'); }
+    else if (k === 'lead') { row.merge().setFontSize(12).setBackground(soft); sh.setRowHeight(r, 54); }
+    else if (k === 'gap') { sh.setRowHeight(r, 12); }
+    else if (k === 'h') { row.merge().setFontSize(15).setFontWeight('bold').setFontColor(acc); sh.setRowHeight(r, 34); row.setVerticalAlignment('bottom').setBorder(null, null, true, null, null, null, acc, SpreadsheetApp.BorderStyle.SOLID_MEDIUM); }
+    else if (k === 'th') { row.setFontWeight('bold').setBackground(soft); }
+    else if (k === 'foot') { row.merge().setFontSize(9).setFontColor('#5d6678'); }
+    else if (k === 'note') { sh.getRange(r, 1).setFontWeight('bold'); sh.getRange(r, 2, 1, 2).merge(); row.setBorder(null, null, true, null, null, null, line, SpreadsheetApp.BorderStyle.SOLID); }
+    else if (k === 'tr') { sh.getRange(r, 2).setFontWeight('bold'); row.setBorder(null, null, true, null, null, null, line, SpreadsheetApp.BorderStyle.SOLID); }
+    else if (k.indexOf('tab-') === 0) { sh.getRange(r, 1).setFontWeight('bold'); sh.getRange(r, 3).setBackground({ ok: ok, no: no, mid: mid }[k.slice(4)]); row.setBorder(null, null, true, null, null, null, line, SpreadsheetApp.BorderStyle.SOLID); }
+  });
+  // link rows: bold name, coloured link
+  rows.forEach((r, i) => { if (String(r[1]).indexOf('=HYPERLINK') === 0) { sh.getRange(i + 1, 1).setFontWeight('bold'); sh.getRange(i + 1, 2).setFontColor(acc).setFontWeight('bold'); } });
+  sh.setTabColor(acc);
+  sh.setFrozenRows(0);
+  try { sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(p => p.remove()); sh.protect().setWarningOnly(true).setDescription('Start Here is a guide. Refresh it from the SchoolHub menu.'); } catch (e) { }
+  SpreadsheetApp.flush();
+  return 'Start Here is ready.';
 }
 
 /* Starter tool network. Links to Caitlin's public GitHub sites; Apps Script tools start blank

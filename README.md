@@ -44,6 +44,12 @@ When someone taps **I'm all set**, they land on their dash from then on and the 
 
 Admins edit it right on the page: tap any text, drag the dots, tap x to remove, pick Everyone / Staff / Families for each item, and switch between the **Staff version** and **Family version** or **Preview**. It saves to the Settings tab (`start`). Turn it off in Admin → Features. Each person only receives the items meant for them.
 
+## Start Here tab in the Google Sheet
+
+The school's sheet has its own **Start Here** tab (first tab) for anyone who opens the sheet: links to the site, the setup guide, the web app link and the private photos folder; which jobs to do on the site instead of the sheet; what every tab holds and whether it is safe to change by hand; good-to-know rules (do not rename tabs, do not share the sheet, version history, backups); and fixes for common problems.
+
+`setup()` makes it. To rebuild it with the newest links, use the **SchoolHub** menu in the sheet → **Refresh Start Here page** (or run `startHere()`). Put the school's site link in `SITE_URL` at the top of Code.gs so the links fill in.
+
 ## Spaces (room booking, from Spacebook)
 
 The **Spaces** tab is Caitlin's Spacebook built into SchoolHub. Staff see every shared space for the week (Mon–Fri time grid, filter by space), tap a booking for details, or tap an empty time to ask for a space. Bookings can be one time, more than one day in a row, every school day, every week or every other week, with a group, description and spots open.
