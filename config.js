@@ -6,5 +6,5 @@
    and saved to the school's Google Sheet.
    ===================================================================== */
 window.SH_CONFIG = {
-  api: ''
+  api: 'https://script.google.com/macros/s/AKfycbzGY2GLkoFllbPdQWFjL_IJB8F0bpBd3NnuZmDxdhFVHYEInshs9XecjJIbP8zQTfJw1Q/exec'
 };
