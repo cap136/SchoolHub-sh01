@@ -1,5 +1,6 @@
 /**
  * SchoolHub — Apps Script backend (v1.4, 2026-12-12)
+ * v1.4.1: Start Here explains every tab and column; notes on every header cell (hover a column title).
  * v1.4: Start Here tab in the sheet (what each tab is, what is safe to change, links, common fixes).
  *       SchoolHub menu → Refresh Start Here. setup() makes it too. Put the site link in SITE_URL.
  * v1.3: Edit page (page editor): Page Edits and Page Pictures tabs.
@@ -174,6 +175,118 @@ function setup() {
   startHere();
 }
 
+/* ---------- Tab guide: used for the Start Here page and the notes on every header cell ---------- */
+const TIME_NOTE = 'A long number like 1765569600000 is a date and time saved as milliseconds. To read it, type =EPOCHTODATE(cell/1000) in an empty cell to the far right.';
+const TAB_GUIDE_ = {
+  users: { row: 'one person with an account, or someone who asked for one', cols: {
+    id: ['The code the site uses for this person. Posts, messages and bookings point to it.', 'never change'],
+    name: ['Their name as it shows on the site.', 'Caitlin Phillips'],
+    email: ['The email they sign in with.', 'name@school.org'],
+    role: ['admin, lead, teacher, staff or family. The names people see can be changed in Admin → Roles.', 'teacher'],
+    rooms: ['The classrooms they belong to, as a list of Classrooms ids.', '["3f2a…"]'],
+    status: ['active = has an account. pending = asked to join and is waiting for approval.', 'active'],
+    pin: ['Their PIN, scrambled. It cannot be read or typed here. Use New PIN on the site.', 'never change'],
+    salt: ['The key used to scramble the PIN.', 'never change'],
+    token: ['Their current sign-in code. Blank = signed out.', 'never change'],
+    tokenTs: ['When they last signed in. ' + TIME_NOTE, '1765569600000'],
+    mustChange: ['TRUE = they still need to pick their own PIN the next time they sign in.', 'FALSE'],
+    fails: ['Wrong PIN tries in a row. Five locks the account for 15 minutes.', '0'],
+    lockUntil: ['Locked until this time (0 = not locked). ' + TIME_NOTE, '0'],
+    joined: ['When the account was made. ' + TIME_NOTE, '1765569600000'],
+    last: ['When they were last active on the site. ' + TIME_NOTE, '1765569600000'],
+    child: ['Families: their child\'s name, as they typed it when they asked to join.', 'Eli (Willow Room)'],
+    note: ['The note they wrote when they asked to join.', 'I am Eli\'s grandma'],
+    page: ['Their My Page (job title, about me, favourites, colour), saved as text.', '{"title":"RBT",…}'],
+    prefs: ['Their own dash layout, sticky note, starred tools and Start here progress, saved as text.', '{"dash":[…]}']
+  } },
+  rooms: { row: 'one classroom', cols: {
+    id: ['The code the site uses for this classroom. People, posts and events point to it.', 'never change'],
+    name: ['The classroom name.', 'Willow Room'],
+    grade: ['Grades or ages in the room.', 'K–2'],
+    color: ['The classroom colour, as a colour code.', '#2f7d5b'],
+    ord: ['The order classrooms show in (0 is first).', '0']
+  } },
+  posts: { row: 'one post on the staff feed, the family feed or a group', cols: {
+    id: ['The code for this post. Replies and reactions point to it.', 'never change'],
+    uid: ['Who posted it (a People id).', ''],
+    aud: ['Where it shows: staff = staff feed, family = family feed, group = a collab group.', 'family'],
+    room: ['Family posts: which classroom\'s families see it (a Classrooms id), or all for the whole school.', 'all'],
+    grp: ['Group posts: which group (a Groups id).', ''],
+    title: ['The post title (can be blank).', 'Field day photos'],
+    text: ['What the post says.', ''],
+    photo: ['The private photo, as a file code in the SchoolHub Photos folder.', ''],
+    ts: ['When it was posted. ' + TIME_NOTE, ''],
+    status: ['ok = showing. pending = waiting for approval.', 'ok'],
+    pinned: ['TRUE = pinned to the top of the feed.', 'FALSE']
+  } },
+  comments: { row: 'one reply under a post', cols: {
+    id: ['The code for this reply.', 'never change'], pid: ['The post it replies to (a Posts id).', ''], uid: ['Who wrote it (a People id).', ''], text: ['The reply.', ''], ts: ['When. ' + TIME_NOTE, '']
+  } },
+  reacts: { row: 'one reaction someone gave a post', cols: {
+    id: ['The code for this reaction.', 'never change'], pid: ['The post (a Posts id).', ''], uid: ['Who reacted (a People id).', ''], r: ['The reaction word. The list is set in Admin → Features.', 'Thank you']
+  } },
+  letters: { row: 'one letter or shout-out from one staff member to another', cols: {
+    id: ['The code for this letter.', 'never change'], from: ['Who wrote it (a People id).', ''], to: ['Who it is for (a People id).', ''], text: ['The letter.', ''], ts: ['When. ' + TIME_NOTE, ''], shout: ['TRUE = a shout-out, which also shows on the staff feed.', 'FALSE']
+  } },
+  msgs: { row: 'one message between a family and staff', cols: {
+    id: ['The code for this message.', 'never change'], from: ['Who sent it (a People id).', ''], to: ['Who it is for: a People id, or room: and a Classrooms id when a family writes to the whole classroom team.', 'room:3f2a…'], text: ['The message.', ''], ts: ['When. ' + TIME_NOTE, ''], read: ['TRUE once it has been read.', 'TRUE']
+  } },
+  events: { row: 'one calendar event', cols: {
+    id: ['The code for this event.', 'never change'], title: ['The event name.', 'Field day'], date: ['The day, written year-month-day.', '2026-05-22'], time: ['Start time, 24-hour.', '13:30'], end: ['End time, 24-hour (can be blank).', '15:00'], where: ['Where it is.', 'Gym'],
+    aud: ['Who sees it: public = everyone, staff = staff only, all = staff and families, family = families (of one classroom if room is set).', 'all'], room: ['Family events for one classroom: a Classrooms id.', ''], uid: ['Who added it (a People id).', '']
+  } },
+  news: { row: 'one announcement', cols: {
+    id: ['The code for this announcement.', 'never change'], title: ['The heading.', 'Snow day'], text: ['What it says.', ''], aud: ['Who sees it: public, staff, all (staff and families) or family.', 'all'], ts: ['When it was posted. ' + TIME_NOTE, ''], until: ['It stops showing after this day (blank = keeps showing).', '2026-01-16'], uid: ['Who posted it (a People id).', '']
+  } },
+  tools: { row: 'one tool or site in the tool network', cols: {
+    id: ['The code for this tool. Starred tools point to it.', 'never change'], name: ['The tool name.', 'Visuals Studio'], url: ['The link it opens. Blank = not connected yet.', 'https://…'], cat: ['Its group on the Tools page.', 'Classroom'], desc: ['The short description.', ''],
+    roles: ['Who sees it, as a list: admin, lead, teacher, staff, family, public (anyone).', '["admin","lead"]'], ord: ['The order it shows in (0 is first).', '0'], hidden: ['TRUE = hidden from everyone.', 'FALSE'], signin: ['TRUE = it has its own sign-in (usually a tool that holds student data).', 'FALSE']
+  } },
+  groups: { row: 'one collab group', cols: {
+    id: ['The code for this group. Group posts point to it.', 'never change'], name: ['The group name.', 'K–2 Team'], desc: ['What the group is for.', ''], members: ['Who is in it, as a list of People ids.', '["…","…"]'], owner: ['Who made it (a People id).', ''], ts: ['When it was made. ' + TIME_NOTE, '']
+  } },
+  spaces: { row: 'one room or space people can book', cols: {
+    id: ['The code for this space. Bookings point to it.', 'never change'], name: ['The space name.', 'Sensory Room'], color: ['Its colour on the grid.', '#8a4fbf'], ord: ['The order it shows in (0 is first).', '0'], notes: ['Notes shown with the space.', 'Seats 6']
+  } },
+  bookings: { row: 'one booking or request for a space', cols: {
+    id: ['The code for this booking.', 'never change'], sid: ['Which space (a Spaces id).', ''], title: ['What the space is for.', 'Social skills group'], grp: ['Who it is for.', 'Willow Room'], uid: ['Who booked it (a People id).', ''],
+    date: ['The first day, year-month-day.', '2026-01-12'], endDate: ['One-time bookings over several days: the last day.', '2026-01-14'], time: ['Start time, 24-hour.', '09:00'], endTime: ['End time, 24-hour.', '09:45'],
+    freq: ['once, daily (every school day), weekly or biweekly (every other week).', 'weekly'], until: ['Repeating bookings: the last day it repeats.', '2026-06-05'], desc: ['More about it.', ''], spots: ['Spots open for others to join.', '2'],
+    status: ['ok = approved. pending = waiting for an approver. denied = said no.', 'pending'], ts: ['When it was asked for. ' + TIME_NOTE, ''], note: ['The approver\'s note.', '']
+  } },
+  pageedits: { row: 'one part of a page changed with Edit page', cols: {
+    id: ['Which page or part was changed.', 'never change'], data: ['The changes (text, boxes, colours), saved as text.', '{…}'], ts: ['When. ' + TIME_NOTE, ''], uid: ['Who changed it (a People id).', '']
+  } },
+  pagepics: { row: 'one picture added with Edit page', cols: {
+    id: ['The code for this picture.', 'never change'], url: ['The picture link. These pictures decorate pages, so anyone with the link can see them.', 'https://lh3…'], ts: ['When it was added. ' + TIME_NOTE, '']
+  } }
+};
+const SETTINGS_GUIDE_ = [
+  ['name, tagline, logo', 'The school name, the line under it, and the logo (letters or a picture link).'],
+  ['accent, accent2, font', 'The main colour, the highlight colour, and the font style.'],
+  ['about, contact', 'The About text and the address, phone, email and hours on the public page.'],
+  ['roleNames, perms', 'What each role is called, and what each role is allowed to do (Admin → Roles).'],
+  ['features', 'Which parts of the site are turned on (Admin → Features).'],
+  ['approveFamilyPosts, approveStaffPosts, familyReplies, reactions', 'Posting rules and the reaction words.'],
+  ['spaceRules, specialDays', 'Booking rules (how far ahead, most days in a row, school day hours) and days off or early dismissals.'],
+  ['joinCode', 'The school code people need to ask for an account (blank = none).'],
+  ['toolCats, emojiTabs', 'The tool groups, and whether the tabs show emoji.'],
+  ['dash', 'Which cards new staff and families start with on their dash.'],
+  ['start', 'The site\'s Start here page: welcome messages, first steps, important links and FAQ.']
+];
+
+/* A note on each header cell, so hovering a column title explains it. */
+function noteHeaders_() {
+  Object.keys(TAB_GUIDE_).forEach(t => {
+    const sh = book_().getSheetByName(TAB_NAMES[t]); if (!sh || !sh.getLastColumn()) return;
+    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0], g = TAB_GUIDE_[t];
+    const notes = head.map(h => g.cols[h] ? g.cols[h][0] + (g.cols[h][1] === 'never change' ? '\n\nDo not change this column.' : (g.cols[h][1] ? '\n\nExample: ' + g.cols[h][1] : '')) : '');
+    sh.getRange(1, 1, 1, head.length).setNotes([notes]);
+  });
+  const st = book_().getSheetByName('Settings');
+  if (st) st.getRange(1, 1, 1, 2).setNotes([['Each row is one school setting. Change settings on the site (Admin), not here. See Start Here for what each one is.', 'The setting, saved as code-like text. One missing bracket or quote can stop the site loading.']]);
+}
+
 /* ---------- Start Here tab: a guide to this sheet for whoever opens it ---------- */
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('SchoolHub')
@@ -234,22 +347,45 @@ function startHere() {
   ].forEach(r => add(r, 'tr'));
   add([''], 'gap');
 
+  const gid = n => { const x = ss.getSheetByName(n); return x ? '#gid=' + x.getSheetId() : ''; };
+  const tabLink = n => gid(n) ? '=HYPERLINK("' + gid(n) + '","' + n + '")' : n;
   add(['What each tab holds'], 'h');
+  add(['Tap a tab name to open it. The full guide to every column is further down, and you can hover over any column title in a tab to see what it means.'], 'sub');
   add(['Tab', 'What is in it', 'Change it by hand?'], 'th');
   const T = [
-    ['Start Here', 'This page. SchoolHub → Refresh Start Here page rebuilds it with the newest links.', 'Yes. It is only a guide.', 'ok'],
-    ['Settings', 'School name, colours, features, roles, the dash layout and the Start here page, saved as code-like text.', 'No. Use Admin on the site. One missing bracket can stop the site loading.', 'no'],
-    ['People', 'Every staff and family account, their role, classrooms and child. PINs are scrambled.', 'Only to fix a typo in a name or email. Never change id, pin, salt or token.', 'mid'],
+    ['Start Here', 'This page.', 'Yes. It is only a guide.', 'ok'],
+    ['Settings', 'The school\'s settings, saved as code-like text. See "Settings, row by row" below.', 'No. Use Admin on the site. One missing bracket can stop the site loading.', 'no'],
+    ['People', 'Every staff and family account.', 'Only to fix a typo in a name or email. Never change id, pin, salt or token.', 'mid'],
     ['Classrooms', 'Classroom names, grades and colours.', 'Names and grades are fine. Do not change id.', 'mid'],
-    ['Posts, Replies, Reactions', 'The staff feed, family feed and group posts, with replies and reactions.', 'No. Remove or edit posts on the site.', 'no'],
-    ['Letters, Messages', 'Staff letters and shout-outs, and family messages.', 'No. These are private conversations; read only.', 'no'],
-    ['Calendar, Announcements', 'Events and announcements and who sees them.', 'Better on the site. If you must: dates as 2026-01-15, times as 13:30.', 'mid'],
-    ['Tools', 'The tool network: names, links, groups and which roles see each.', 'Better on the site (Tools → Edit tools).', 'mid'],
-    ['Groups', 'Collab groups and their members.', 'No. Use Groups on the site.', 'no'],
-    ['Spaces, Bookings', 'Rooms people can book, and the bookings and requests.', 'No. Use Spaces on the site.', 'no'],
-    ['Page Edits, Page Pictures', 'Changes made with Edit page.', 'No. Use Edit page on the site.', 'no']
+    ['Posts', 'Staff feed, family feed and group posts.', 'No. Edit or remove posts on the site.', 'no'],
+    ['Replies', 'Replies under posts.', 'No.', 'no'],
+    ['Reactions', 'Reactions people gave posts.', 'No.', 'no'],
+    ['Letters', 'Staff letters and shout-outs.', 'No. Private; read only.', 'no'],
+    ['Messages', 'Family messages with staff.', 'No. Private; read only.', 'no'],
+    ['Calendar', 'Calendar events.', 'Better on the site. If you must: dates as 2026-01-15, times as 13:30.', 'mid'],
+    ['Announcements', 'Announcements.', 'Better on the site.', 'mid'],
+    ['Tools', 'The tool network.', 'Better on the site (Tools → Edit tools).', 'mid'],
+    ['Groups', 'Collab groups.', 'No. Use Groups on the site.', 'no'],
+    ['Spaces', 'Rooms people can book.', 'No. Use Admin → Spaces.', 'no'],
+    ['Bookings', 'Space bookings and requests.', 'No. Use Spaces on the site.', 'no'],
+    ['Page Edits', 'Changes made with Edit page.', 'No. Use Edit page.', 'no'],
+    ['Page Pictures', 'Pictures added with Edit page.', 'No. Use Edit page.', 'no']
   ];
-  T.forEach(r => add(r.slice(0, 3), 'tab-' + r[3]));
+  T.forEach(r => add([tabLink(r[0]), r[1], r[2]], 'tab-' + r[3]));
+  add([''], 'gap');
+
+  add(['Tab by tab: what every column means'], 'h');
+  add(['How to read the tabs: each tab is a list, one row per thing. Many columns hold an id, a code the site uses to connect things. For example, a post\'s uid is the id of the person in People who wrote it. To find who that is, copy the code and use Edit → Find in People. Lists (like a person\'s classrooms) are saved as text in square brackets. ' + TIME_NOTE], 'sub');
+  Object.keys(TAB_GUIDE_).forEach(t => {
+    const g = TAB_GUIDE_[t], n = TAB_NAMES[t];
+    add([tabLink(n), 'Each row is ' + g.row + '.', ''], 'tabh');
+    add(['Column', 'What it means', 'Example'], 'th');
+    Object.keys(g.cols).forEach(c => { const v = g.cols[c]; add([c, v[0], v[1] === 'never change' ? 'Do not change' : v[1]], v[1] === 'never change' ? 'colno' : 'col'); });
+    add([''], 'gap');
+  });
+  add([tabLink('Settings'), 'Settings, row by row. Each row is one school setting (key, then value). Change these on the site.', ''], 'tabh');
+  add(['Setting (key)', 'What it controls', ''], 'th');
+  SETTINGS_GUIDE_.forEach(r => add([r[0], r[1], ''], 'col'));
   add([''], 'gap');
 
   add(['Good to know'], 'h');
@@ -289,13 +425,17 @@ function startHere() {
     else if (k === 'gap') { sh.setRowHeight(r, 12); }
     else if (k === 'h') { row.merge().setFontSize(15).setFontWeight('bold').setFontColor(acc); sh.setRowHeight(r, 34); row.setVerticalAlignment('bottom').setBorder(null, null, true, null, null, null, acc, SpreadsheetApp.BorderStyle.SOLID_MEDIUM); }
     else if (k === 'th') { row.setFontWeight('bold').setBackground(soft); }
+    else if (k === 'sub') { row.merge().setFontColor('#5d6678'); sh.setRowHeight(r, 48); }
+    else if (k === 'tabh') { sh.getRange(r, 1).setFontSize(13).setFontWeight('bold').setFontColor(acc); sh.getRange(r, 2, 1, 2).merge().setFontStyle('italic'); row.setBackground('#eef3f8'); }
+    else if (k === 'col' || k === 'colno') { sh.getRange(r, 1).setFontFamily('Roboto Mono').setFontSize(10); sh.getRange(r, 3).setFontColor(k === 'colno' ? '#b3392f' : '#5d6678').setFontSize(10); row.setBorder(null, null, true, null, null, null, line, SpreadsheetApp.BorderStyle.DOTTED); }
     else if (k === 'foot') { row.merge().setFontSize(9).setFontColor('#5d6678'); }
     else if (k === 'note') { sh.getRange(r, 1).setFontWeight('bold'); sh.getRange(r, 2, 1, 2).merge(); row.setBorder(null, null, true, null, null, null, line, SpreadsheetApp.BorderStyle.SOLID); }
     else if (k === 'tr') { sh.getRange(r, 2).setFontWeight('bold'); row.setBorder(null, null, true, null, null, null, line, SpreadsheetApp.BorderStyle.SOLID); }
     else if (k.indexOf('tab-') === 0) { sh.getRange(r, 1).setFontWeight('bold'); sh.getRange(r, 3).setBackground({ ok: ok, no: no, mid: mid }[k.slice(4)]); row.setBorder(null, null, true, null, null, null, line, SpreadsheetApp.BorderStyle.SOLID); }
   });
   // link rows: bold name, coloured link
-  rows.forEach((r, i) => { if (String(r[1]).indexOf('=HYPERLINK') === 0) { sh.getRange(i + 1, 1).setFontWeight('bold'); sh.getRange(i + 1, 2).setFontColor(acc).setFontWeight('bold'); } });
+  rows.forEach((r, i) => { if (String(r[1]).indexOf('=HYPERLINK') === 0) { sh.getRange(i + 1, 1).setFontWeight('bold'); sh.getRange(i + 1, 2).setFontColor(acc).setFontWeight('bold'); } if (String(r[0]).indexOf('=HYPERLINK("#gid') === 0) sh.getRange(i + 1, 1).setFontColor(acc).setFontWeight('bold'); });
+  noteHeaders_();
   sh.setTabColor(acc);
   sh.setFrozenRows(0);
   try { sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(p => p.remove()); sh.protect().setWarningOnly(true).setDescription('Start Here is a guide. Refresh it from the SchoolHub menu.'); } catch (e) { }
