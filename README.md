@@ -48,6 +48,8 @@ Admins edit it right on the page: tap any text, drag the dots, tap x to remove, 
 
 The school's sheet has its own **Start Here** tab (first tab) for anyone who opens the sheet: links to the site, the setup guide, the web app link and the private photos folder; which jobs to do on the site instead of the sheet; what every tab holds and whether it is safe to change by hand; good-to-know rules (do not rename tabs, do not share the sheet, version history, backups); and fixes for common problems.
 
+Every data tab also has an **instruction banner in row 1** (what one row is, whether it is safe to change, where the full guide is); the column titles are in row 2. The code finds the title row by itself, so older sheets without banners keep working.
+
 `setup()` makes it. To rebuild it with the newest links, use the **SchoolHub** menu in the sheet → **Refresh Start Here page** (or run `startHere()`). Put the school's site link in `SITE_URL` at the top of Code.gs so the links fill in.
 
 ## Spaces (room booking, from Spacebook)

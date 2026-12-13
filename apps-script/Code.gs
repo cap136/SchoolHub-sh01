@@ -1,5 +1,6 @@
 /**
- * SchoolHub — Apps Script backend (v1.4, 2026-12-12)
+ * SchoolHub — Apps Script backend (v1.5, 2026-12-12)
+ * v1.5: Instruction banner at the top of every tab (row 1); column titles move to row 2. The code finds the title row itself.
  * v1.4.2: Start Here laid out visually: colour-coded tab map, how-tabs-connect picture, link buttons; tabs and header rows coloured to match.
  * v1.4.1: Start Here explains every tab and column; notes on every header cell (hover a column title).
  * v1.4: Start Here tab in the sheet (what each tab is, what is safe to change, links, common fixes).
@@ -65,34 +66,55 @@ function doPost(e) {
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 /* ---------- reading and writing the sheet ---------- */
+/* Each tab can have an instruction banner in row 1 with the column titles under it.
+   headRow_ finds the title row (the row whose first cell is 'id', or 'key' on Settings), so old tabs
+   without a banner keep working too. */
+function headRow_(sh, first) {
+  const last = sh.getLastRow(); if (!last) return 0;
+  const v = sh.getRange(1, 1, Math.min(3, last), 1).getValues();
+  for (let i = 0; i < v.length; i++) if (String(v[i][0]).trim() === first) return i + 1;
+  return 0;
+}
+
 function sheet_(t) {
   const ss = book_(), name = TAB_NAMES[t];
   let sh = ss.getSheetByName(name);
   if (!sh) { sh = ss.insertSheet(name); }
   const cols = SH_COLS[t];
-  const head = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0] : [];
+  let hr = headRow_(sh, 'id');
+  if (!hr) hr = sh.getLastRow() ? 1 : 2;   // a brand new tab leaves row 1 for its banner
+  const lcNow = sh.getLastColumn();
+  const head = hr <= sh.getLastRow() && lcNow ? sh.getRange(hr, 1, 1, lcNow).getValues()[0].filter((h, i, a) => h !== '' || a.slice(i).some(x => x !== '')) : [];
   const missing = cols.filter(c => head.indexOf(c) < 0);
-  if (missing.length) { sh.getRange(1, head.length + 1, 1, missing.length).setValues([missing]); sh.setFrozenRows(1); sh.getRange(1, 1, 1, head.length + missing.length).setFontWeight('bold'); }
+  if (missing.length) { sh.getRange(hr, head.length + 1, 1, missing.length).setValues([missing]); sh.setFrozenRows(hr); sh.getRange(hr, 1, 1, head.length + missing.length).setFontWeight('bold'); }
+  sh._hr = hr;
   return sh;
+}
+function hrOf_(sh) { return sh._hr || headRow_(sh, 'id') || 1; }
+
+function settingsSheet_() {
+  const ss = book_(); let st = ss.getSheetByName('Settings');
+  if (!st) { st = ss.insertSheet('Settings'); st.getRange(2, 1, 1, 2).setValues([['key', 'value']]).setFontWeight('bold'); st.setFrozenRows(2); }
+  st._hr = headRow_(st, 'key') || 1;
+  return st;
 }
 
 function load_() {
   const db = { _dirty: {} };
   SH_TABLES.forEach(t => {
-    const sh = sheet_(t), last = sh.getLastRow(), lc = sh.getLastColumn();
-    const head = sh.getRange(1, 1, 1, lc).getValues()[0];
-    const rows = last > 1 ? sh.getRange(2, 1, last - 1, lc).getValues() : [];
+    const sh = sheet_(t), hr = hrOf_(sh), last = sh.getLastRow(), lc = sh.getLastColumn();
+    const head = sh.getRange(hr, 1, 1, lc).getValues()[0];
+    const rows = last > hr ? sh.getRange(hr + 1, 1, last - hr, lc).getValues() : [];
     const js = SH_JSON[t] || [];
     db[t] = rows.filter(r => r[head.indexOf('id')] !== '').map(r => {
       const o = {};
-      head.forEach((h, i) => { let v = r[i]; if (v instanceof Date) v = dateText_(v, h); if (js.indexOf(h) > -1) { try { v = v ? JSON.parse(v) : (h === 'rooms' || h === 'roles' || h === 'members' ? [] : {}); } catch (e) { v = {}; } } o[h] = v; });
+      head.forEach((h, i) => { if (h === '') return; let v = r[i]; if (v instanceof Date) v = dateText_(v, h); if (js.indexOf(h) > -1) { try { v = v ? JSON.parse(v) : (h === 'rooms' || h === 'roles' || h === 'members' ? [] : {}); } catch (e) { v = {}; } } o[h] = v; });
       return o;
     });
   });
-  const ss = book_(); let st = ss.getSheetByName('Settings');
+  const st = settingsSheet_(), shr = st._hr;
   const def = shDefaults();
-  if (!st) { st = ss.insertSheet('Settings'); st.getRange(1, 1, 1, 2).setValues([['key', 'value']]).setFontWeight('bold'); }
-  const vals = st.getLastRow() > 1 ? st.getRange(2, 1, st.getLastRow() - 1, 2).getValues() : [];
+  const vals = st.getLastRow() > shr ? st.getRange(shr + 1, 1, st.getLastRow() - shr, 2).getValues() : [];
   const s = def;
   vals.forEach(r => { if (!r[0]) return; let v = r[1]; try { v = JSON.parse(v); } catch (e) { } s[r[0]] = (typeof def[r[0]] === 'object' && !Array.isArray(def[r[0]]) && v && typeof v === 'object') ? Object.assign({}, def[r[0]], v) : v; });
   db.settings = s;
@@ -102,17 +124,17 @@ function load_() {
 function save_(db) {
   Object.keys(db._dirty || {}).forEach(t => {
     if (t === 'settings') {
-      const st = book_().getSheetByName('Settings');
+      const st = settingsSheet_(), shr = st._hr;
       const rows = Object.keys(db.settings).map(k => [k, JSON.stringify(db.settings[k])]);
-      st.getRange(2, 1, Math.max(st.getLastRow() - 1, 1), 2).clearContent();
-      if (rows.length) st.getRange(2, 1, rows.length, 2).setValues(rows);
+      if (st.getLastRow() > shr) st.getRange(shr + 1, 1, st.getLastRow() - shr, 2).clearContent();
+      if (rows.length) st.getRange(shr + 1, 1, rows.length, 2).setValues(rows);
       return;
     }
-    const sh = sheet_(t), lc = sh.getLastColumn(), head = sh.getRange(1, 1, 1, lc).getValues()[0], js = SH_JSON[t] || [];
-    const rows = db[t].map(o => head.map(h => { const v = o[h]; if (js.indexOf(h) > -1) return JSON.stringify(v == null ? '' : v); return v == null ? '' : (typeof v === 'object' ? JSON.stringify(v) : v); }));
-    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, lc).clearContent();
-    (SH_TEXT[t] || []).forEach(h => { const c = head.indexOf(h); if (c > -1) sh.getRange(2, c + 1, Math.max(rows.length, 1) + 50, 1).setNumberFormat('@'); });
-    if (rows.length) sh.getRange(2, 1, rows.length, lc).setValues(rows);
+    const sh = sheet_(t), hr = hrOf_(sh), lc = sh.getLastColumn(), head = sh.getRange(hr, 1, 1, lc).getValues()[0], js = SH_JSON[t] || [];
+    const rows = db[t].map(o => head.map(h => { if (h === '') return ''; const v = o[h]; if (js.indexOf(h) > -1) return JSON.stringify(v == null ? '' : v); return v == null ? '' : (typeof v === 'object' ? JSON.stringify(v) : v); }));
+    if (sh.getLastRow() > hr) sh.getRange(hr + 1, 1, sh.getLastRow() - hr, lc).clearContent();
+    (SH_TEXT[t] || []).forEach(h => { const c = head.indexOf(h); if (c > -1) sh.getRange(hr + 1, c + 1, Math.max(rows.length, 1) + 50, 1).setNumberFormat('@'); });
+    if (rows.length) sh.getRange(hr + 1, 1, rows.length, lc).setValues(rows);
   });
 }
 
@@ -322,6 +344,39 @@ const TAB_INFO_ = [
 const STATUS_ = { ok: ['Safe to change', '#2e7d4f', '#e3f3ea'], mid: ['Change carefully', '#a35f00', '#fff1db'], no: ['Leave alone: use the site', '#b3392f', '#fbe4e1'] };
 const tabName_ = k => k === 'settings' ? 'Settings' : TAB_NAMES[k];
 
+/* An instruction banner at the top of every data tab (row 1, above the column titles). */
+function bannerText_(i) {
+  const st = STATUS_[i[2]], n = tabName_(i[0]);
+  const rowTxt = i[0] === 'settings' ? 'one school setting (key, then value)' : TAB_GUIDE_[i[0]].row;
+  return n.toUpperCase() + '   ·   One row = ' + rowTxt + '.\n' + st[0] + ': ' + i[3] +
+    (i[0] === 'settings' ? '  One missing bracket or quote can stop the site loading.' : '  Red column titles must never be changed.') +
+    '\nHover over any column title to see what it means.  Full guide: the Start Here tab.  Do not delete this row or the titles under it.';
+}
+function addBanners_() {
+  const ss = book_(), lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    TAB_INFO_.forEach(i => {
+      const sh = ss.getSheetByName(tabName_(i[0])); if (!sh) return;
+      const key = i[0] === 'settings' ? 'key' : 'id';
+      let hr = headRow_(sh, key);
+      if (hr === 1) { sh.insertRowBefore(1); hr = 2; }
+      if (hr !== 2) return;   // no titles found: leave the tab alone
+      const g = TAB_GROUPS_[i[1]], st = STATUS_[i[2]], w = Math.max(sh.getLastColumn(), 6);
+      const top = sh.getRange(1, 1, 1, sh.getMaxColumns()); top.breakApart(); top.clearContent(); top.clearFormat(); top.clearNote();
+      const b = sh.getRange(1, 1, 1, w); b.merge();
+      b.setValue(bannerText_(i)).setBackground(g[2]).setFontColor('#1d2433').setFontSize(10).setWrap(true).setVerticalAlignment('middle').setFontFamily('Arial')
+        .setBorder(true, true, true, true, null, null, g[1], SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+      b.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(bannerText_(i))
+        .setTextStyle(0, bannerText_(i).indexOf('\n'), SpreadsheetApp.newTextStyle().setBold(true).setForegroundColor(g[1]).setFontSize(11).build())
+        .setTextStyle(bannerText_(i).indexOf('\n') + 1, bannerText_(i).indexOf('\n') + 1 + st[0].length + 1, SpreadsheetApp.newTextStyle().setBold(true).setForegroundColor(st[1]).build())
+        .build());
+      sh.setRowHeight(1, 66);
+      sh.setFrozenRows(2);
+    });
+  } finally { lock.releaseLock(); }
+}
+
 /* Colour each data tab and its header row to match its group; columns never to change get a red header. */
 function styleTabs_() {
   const ss = book_();
@@ -329,8 +384,9 @@ function styleTabs_() {
     const sh = ss.getSheetByName(tabName_(i[0])); if (!sh) return;
     const g = TAB_GROUPS_[i[1]]; sh.setTabColor(g[1]);
     const lc = sh.getLastColumn(); if (!lc) return;
-    const head = sh.getRange(1, 1, 1, lc).getValues()[0], cols = (TAB_GUIDE_[i[0]] || {}).cols || {};
-    sh.getRange(1, 1, 1, lc).setBackgrounds([head.map(h => cols[h] && cols[h][1] === 'never change' ? '#b3392f' : g[1])]).setFontColor('#ffffff').setFontWeight('bold');
+    const hr = headRow_(sh, i[0] === 'settings' ? 'key' : 'id') || 1;
+    const head = sh.getRange(hr, 1, 1, lc).getValues()[0], cols = (TAB_GUIDE_[i[0]] || {}).cols || {};
+    sh.getRange(hr, 1, 1, lc).setBackgrounds([head.map(h => cols[h] && cols[h][1] === 'never change' ? '#b3392f' : g[1])]).setFontColor('#ffffff').setFontWeight('bold');
   });
   /* Put the tabs in the same order as the map (the site finds tabs by name, so order is safe to change). */
   let pos = 2;
@@ -342,12 +398,13 @@ function styleTabs_() {
 function noteHeaders_() {
   Object.keys(TAB_GUIDE_).forEach(t => {
     const sh = book_().getSheetByName(TAB_NAMES[t]); if (!sh || !sh.getLastColumn()) return;
-    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0], g = TAB_GUIDE_[t];
+    const hr = headRow_(sh, 'id') || 1;
+    const head = sh.getRange(hr, 1, 1, sh.getLastColumn()).getValues()[0], g = TAB_GUIDE_[t];
     const notes = head.map(h => g.cols[h] ? g.cols[h][0] + (g.cols[h][1] === 'never change' ? '\n\nDo not change this column.' : (g.cols[h][1] ? '\n\nExample: ' + g.cols[h][1] : '')) : '');
-    sh.getRange(1, 1, 1, head.length).setNotes([notes]);
+    sh.getRange(hr, 1, 1, head.length).setNotes([notes]);
   });
   const st = book_().getSheetByName('Settings');
-  if (st) st.getRange(1, 1, 1, 2).setNotes([['Each row is one school setting. Change settings on the site (Admin), not here. See Start Here for what each one is.', 'The setting, saved as code-like text. One missing bracket or quote can stop the site loading.']]);
+  if (st) st.getRange(headRow_(st, 'key') || 1, 1, 1, 2).setNotes([['Each row is one school setting. Change settings on the site (Admin), not here. See Start Here for what each one is.', 'The setting, saved as code-like text. One missing bracket or quote can stop the site loading.']]);
   styleTabs_();
 }
 
@@ -473,7 +530,7 @@ function startHere() {
     list.forEach(([a, z]) => { const rr = row(); put(rr, 2, a, { bg: tint, fc: fc, fw: 'bold', va: 'middle' }); span(rr, 4, 6, z, { bg: '#fafafa', va: 'middle' }); cells[rr][3].bg = tint; heights[rr] = Math.max(34, fitH(a, 250, 11, 12), fitH(z, 620, 11, 12)); gap(4); });
   };
   cardList('Good to know', [
-    ['Do not rename or delete tabs, or change any tab\'s top row.', 'The site finds everything by those names. Moving tabs around is fine, and so is adding your own columns at the far right; the site leaves them alone.'],
+    ['Do not rename or delete tabs, or change the column titles (row 2).', 'The site finds everything by those names. Row 1 of each tab is its instruction banner. Moving tabs around is fine, and so is adding your own columns at the far right; the site leaves them alone.'],
     ['Do not share this sheet with staff or families.', 'Anyone with the sheet can see every email, message and post. People use the site, which only shows what they are allowed to see.'],
     ['Undo a mistake', 'File → Version history → See version history. Pick a time before the mistake, then Restore this version.'],
     ['Make a backup', 'File → Make a copy. Keep it in the school\'s own Google account: it holds private information.'],
@@ -507,6 +564,7 @@ function startHere() {
   sh.setHiddenGridlines(true);
   sh.setTabColor(acc);
   try { sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(p => p.remove()); sh.protect().setWarningOnly(true).setDescription('Start Here is a guide. Refresh it from the SchoolHub menu.'); } catch (e) { }
+  addBanners_();
   noteHeaders_();
   SpreadsheetApp.flush();
   return 'Start Here is ready.';
