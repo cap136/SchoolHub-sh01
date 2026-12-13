@@ -332,6 +332,10 @@ function styleTabs_() {
     const head = sh.getRange(1, 1, 1, lc).getValues()[0], cols = (TAB_GUIDE_[i[0]] || {}).cols || {};
     sh.getRange(1, 1, 1, lc).setBackgrounds([head.map(h => cols[h] && cols[h][1] === 'never change' ? '#b3392f' : g[1])]).setFontColor('#ffffff').setFontWeight('bold');
   });
+  /* Put the tabs in the same order as the map (the site finds tabs by name, so order is safe to change). */
+  let pos = 2;
+  TAB_INFO_.forEach(i => { const sh = ss.getSheetByName(tabName_(i[0])); if (!sh) return; ss.setActiveSheet(sh); ss.moveActiveSheet(pos++); });
+  const home = ss.getSheetByName('Start Here'); if (home) { ss.setActiveSheet(home); ss.moveActiveSheet(1); }
 }
 
 /* A note on each header cell, so hovering a column title explains it. */
@@ -401,7 +405,7 @@ function startHere() {
   btn(b2, 6, 'Refresh this page: SchoolHub menu', '', 'Rebuilds this page with the newest links.', d2);
 
   /* ---- 3. map of the sheet ---- */
-  heading('Map of this sheet', 'Every tab, grouped by colour (the tabs along the bottom use the same colours). Tap a tab name to open it. The coloured tag says whether you can change it by hand.');
+  heading('Map of this sheet', 'Every tab, grouped by colour (the tabs along the bottom use the same colours and order). Tap a tab name to open it. The coloured tag says whether you can change it by hand.');
   let lg = row(26);
   [['ok', 2], ['mid', 4], ['no', 6]].forEach(([s, c]) => put(lg, c, '●  ' + STATUS_[s][0], { bg: STATUS_[s][2], fc: STATUS_[s][1], fw: 'bold', ha: 'center', va: 'middle' }));
   TAB_GROUPS_.forEach((g, gi) => {
@@ -469,7 +473,7 @@ function startHere() {
     list.forEach(([a, z]) => { const rr = row(); put(rr, 2, a, { bg: tint, fc: fc, fw: 'bold', va: 'middle' }); span(rr, 4, 6, z, { bg: '#fafafa', va: 'middle' }); cells[rr][3].bg = tint; heights[rr] = Math.max(34, fitH(a, 250, 11, 12), fitH(z, 620, 11, 12)); gap(4); });
   };
   cardList('Good to know', [
-    ['Do not rename, reorder or delete tabs or top rows.', 'The site finds everything by those names. You can add your own columns at the far right; the site leaves them alone.'],
+    ['Do not rename or delete tabs, or change any tab\'s top row.', 'The site finds everything by those names. Moving tabs around is fine, and so is adding your own columns at the far right; the site leaves them alone.'],
     ['Do not share this sheet with staff or families.', 'Anyone with the sheet can see every email, message and post. People use the site, which only shows what they are allowed to see.'],
     ['Undo a mistake', 'File → Version history → See version history. Pick a time before the mistake, then Restore this version.'],
     ['Make a backup', 'File → Make a copy. Keep it in the school\'s own Google account: it holds private information.'],
