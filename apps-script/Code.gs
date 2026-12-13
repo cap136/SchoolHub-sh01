@@ -337,7 +337,7 @@ const TAB_INFO_ = [
   ['groups', 4, 'no', 'Use Groups on the site.'],
   ['spaces', 5, 'no', 'Use Admin → Spaces.'],
   ['bookings', 5, 'no', 'Use Spaces on the site.'],
-  ['settings', 6, 'no', 'Use Admin on the site. One missing bracket can stop the site.'],
+  ['settings', 6, 'no', 'Use Admin on the site. One missing bracket or quote can stop the site loading.'],
   ['pageedits', 6, 'no', 'Use Edit page on the site.'],
   ['pagepics', 6, 'no', 'Use Edit page on the site.']
 ];
@@ -349,7 +349,7 @@ function bannerText_(i) {
   const st = STATUS_[i[2]], n = tabName_(i[0]);
   const rowTxt = i[0] === 'settings' ? 'one school setting (key, then value)' : TAB_GUIDE_[i[0]].row;
   return n.toUpperCase() + '   ·   One row = ' + rowTxt + '.\n' + st[0] + ': ' + i[3] +
-    (i[0] === 'settings' ? '  One missing bracket or quote can stop the site loading.' : '  Red column titles must never be changed.') +
+    (i[0] === 'settings' ? '' : '  Red column titles must never be changed.') +
     '\nHover over any column title to see what it means.  Full guide: the Start Here tab.  Do not delete this row or the titles under it.';
 }
 function addBanners_() {
