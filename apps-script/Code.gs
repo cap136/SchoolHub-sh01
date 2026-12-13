@@ -1,5 +1,6 @@
 /**
  * SchoolHub — Apps Script backend (v1.4, 2026-12-12)
+ * v1.4.2: Start Here laid out visually: colour-coded tab map, how-tabs-connect picture, link buttons; tabs and header rows coloured to match.
  * v1.4.1: Start Here explains every tab and column; notes on every header cell (hover a column title).
  * v1.4: Start Here tab in the sheet (what each tab is, what is safe to change, links, common fixes).
  *       SchoolHub menu → Refresh Start Here. setup() makes it too. Put the site link in SITE_URL.
@@ -275,18 +276,6 @@ const SETTINGS_GUIDE_ = [
   ['start', 'The site\'s Start here page: welcome messages, first steps, important links and FAQ.']
 ];
 
-/* A note on each header cell, so hovering a column title explains it. */
-function noteHeaders_() {
-  Object.keys(TAB_GUIDE_).forEach(t => {
-    const sh = book_().getSheetByName(TAB_NAMES[t]); if (!sh || !sh.getLastColumn()) return;
-    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0], g = TAB_GUIDE_[t];
-    const notes = head.map(h => g.cols[h] ? g.cols[h][0] + (g.cols[h][1] === 'never change' ? '\n\nDo not change this column.' : (g.cols[h][1] ? '\n\nExample: ' + g.cols[h][1] : '')) : '');
-    sh.getRange(1, 1, 1, head.length).setNotes([notes]);
-  });
-  const st = book_().getSheetByName('Settings');
-  if (st) st.getRange(1, 1, 1, 2).setNotes([['Each row is one school setting. Change settings on the site (Admin), not here. See Start Here for what each one is.', 'The setting, saved as code-like text. One missing bracket or quote can stop the site loading.']]);
-}
-
 /* ---------- Start Here tab: a guide to this sheet for whoever opens it ---------- */
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('SchoolHub')
@@ -301,146 +290,220 @@ function openSite_() {
   SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(320).setHeight(90), 'School site');
 }
 
+/* Colour groups: the Start Here map, the sheet's tab colours and the header rows all match. */
+const TAB_GROUPS_ = [
+  ['People and classrooms', '#1f5f99', '#e6eef7'],
+  ['Posts and feeds', '#2f7d6d', '#e4f2ee'],
+  ['Messages', '#7a4fa8', '#efe8f6'],
+  ['Calendar and news', '#c0661f', '#fbeee2'],
+  ['Tools and groups', '#4f7a28', '#ecf3e3'],
+  ['Spaces', '#8a5a3c', '#f4ece6'],
+  ['How the site looks', '#5d6678', '#eceef2']
+];
+/* [key, group index, status, short reason] in the order shown. status: ok = safe, mid = carefully, no = leave alone */
+const TAB_INFO_ = [
+  ['users', 0, 'mid', 'Only fix a typo in a name or email.'],
+  ['rooms', 0, 'mid', 'Names and grades are fine. Not the id.'],
+  ['posts', 1, 'no', 'Edit or remove posts on the site.'],
+  ['comments', 1, 'no', 'Read only.'],
+  ['reacts', 1, 'no', 'Read only.'],
+  ['letters', 1, 'no', 'Private. Read only.'],
+  ['msgs', 2, 'no', 'Private. Read only.'],
+  ['events', 3, 'mid', 'Better on the site. Dates 2026-01-15, times 13:30.'],
+  ['news', 3, 'mid', 'Better on the site.'],
+  ['tools', 4, 'mid', 'Better on the site (Tools → Edit tools).'],
+  ['groups', 4, 'no', 'Use Groups on the site.'],
+  ['spaces', 5, 'no', 'Use Admin → Spaces.'],
+  ['bookings', 5, 'no', 'Use Spaces on the site.'],
+  ['settings', 6, 'no', 'Use Admin on the site. One missing bracket can stop the site.'],
+  ['pageedits', 6, 'no', 'Use Edit page on the site.'],
+  ['pagepics', 6, 'no', 'Use Edit page on the site.']
+];
+const STATUS_ = { ok: ['Safe to change', '#2e7d4f', '#e3f3ea'], mid: ['Change carefully', '#a35f00', '#fff1db'], no: ['Leave alone: use the site', '#b3392f', '#fbe4e1'] };
+const tabName_ = k => k === 'settings' ? 'Settings' : TAB_NAMES[k];
+
+/* Colour each data tab and its header row to match its group; columns never to change get a red header. */
+function styleTabs_() {
+  const ss = book_();
+  TAB_INFO_.forEach(i => {
+    const sh = ss.getSheetByName(tabName_(i[0])); if (!sh) return;
+    const g = TAB_GROUPS_[i[1]]; sh.setTabColor(g[1]);
+    const lc = sh.getLastColumn(); if (!lc) return;
+    const head = sh.getRange(1, 1, 1, lc).getValues()[0], cols = (TAB_GUIDE_[i[0]] || {}).cols || {};
+    sh.getRange(1, 1, 1, lc).setBackgrounds([head.map(h => cols[h] && cols[h][1] === 'never change' ? '#b3392f' : g[1])]).setFontColor('#ffffff').setFontWeight('bold');
+  });
+}
+
+/* A note on each header cell, so hovering a column title explains it. */
+function noteHeaders_() {
+  Object.keys(TAB_GUIDE_).forEach(t => {
+    const sh = book_().getSheetByName(TAB_NAMES[t]); if (!sh || !sh.getLastColumn()) return;
+    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0], g = TAB_GUIDE_[t];
+    const notes = head.map(h => g.cols[h] ? g.cols[h][0] + (g.cols[h][1] === 'never change' ? '\n\nDo not change this column.' : (g.cols[h][1] ? '\n\nExample: ' + g.cols[h][1] : '')) : '');
+    sh.getRange(1, 1, 1, head.length).setNotes([notes]);
+  });
+  const st = book_().getSheetByName('Settings');
+  if (st) st.getRange(1, 1, 1, 2).setNotes([['Each row is one school setting. Change settings on the site (Admin), not here. See Start Here for what each one is.', 'The setting, saved as code-like text. One missing bracket or quote can stop the site loading.']]);
+  styleTabs_();
+}
+
 function startHere() {
   const ss = book_(), NAME = 'Start Here';
   let sh = ss.getSheetByName(NAME);
-  if (!sh) sh = ss.insertSheet(NAME, 0); else { sh.clear(); sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart(); }
+  if (!sh) sh = ss.insertSheet(NAME, 0);
+  else { sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart(); sh.clear(); sh.clearNotes(); }
   ss.setActiveSheet(sh); ss.moveActiveSheet(1);
 
   let set = {}; try { set = load_().settings || {}; } catch (e) { set = shDefaults(); }
   const school = set.name || 'Your School', acc = /^#[0-9a-f]{6}$/i.test(set.accent || '') ? set.accent : '#1f4e79';
-  const soft = '#f6f4ef', line = '#e2ddd2', ok = '#e7f4ee', no = '#fbe9e7', mid = '#fff3e0';
   let webApp = ''; try { webApp = ScriptApp.getService().getUrl() || ''; } catch (e) { }
   let photos = ''; try { photos = folder_().getUrl(); } catch (e) { }
   const site = SITE_URL || '';
-  const link = (url, text) => url ? '=HYPERLINK("' + url.replace(/"/g, '') + '","' + String(text).replace(/"/g, "'") + '")' : 'Not set yet';
-
-  const rows = [], fmt = [];   // fmt: [row, kind]
-  const add = (cells, kind) => { while (cells.length < 3) cells.push(''); rows.push(cells); if (kind) fmt.push([rows.length, kind]); };
-
-  add([school + ' – SchoolHub sheet'], 'title');
-  add(['This sheet is where the school\'s SchoolHub site keeps everything: people, classrooms, posts, messages, the calendar and settings. Most of the time you never need to open it. Do your work on the site, and use this page when you need a link, want to check something, or something goes wrong.'], 'lead');
-  add([''], 'gap');
-
-  add(['Links'], 'h');
-  add(['The school site', link(site, site || 'site'), 'Where staff and families sign in. Admins change almost everything from Admin on the site.']);
-  add(['Step-by-step setup (with pictures)', link(site ? site + 'setup.html' : '', 'setup guide'), 'Making the site, connecting this sheet, and copying SchoolHub for another school.']);
-  add(['This sheet\'s web app link', link(webApp, webApp ? 'web app link' : ''), 'The link that goes in config.js on GitHub (api: \'...\'). It stays the same when you deploy a new version.']);
-  add(['Private photos folder', link(photos, 'SchoolHub Photos'), 'Photos from posts. Keep this folder private. The site only shows them to people allowed to see the post.']);
-  add(['Apps Script (the code)', 'Extensions → Apps Script', 'Code.gs and Core.gs live there. Only change them when you are updating SchoolHub.']);
-  add([''], 'gap');
-
-  add(['Do these on the site, not in this sheet'], 'h');
-  add(['To do this…', 'Go here on the site', 'Why'], 'th');
-  [['Add, remove or change a person', 'Admin → People', 'The site makes their one-time PIN and keeps their classrooms right.'],
-   ['Someone forgot their PIN or is locked out', 'Admin → People → New PIN', 'PINs are scrambled in this sheet, so they cannot be read or typed here.'],
-   ['Approve join requests and posts', 'Admin → Approvals (or the dash)', ''],
-   ['Add or rename classrooms', 'Admin → Classrooms', ''],
-   ['School name, colours, logo, contact', 'Admin → Look and contact (or tap the text)', ''],
-   ['Turn features on or off', 'Admin → Features', ''],
-   ['Rename roles, change what each role can do', 'Admin → Roles', ''],
-   ['Announcements and calendar events', 'Admin → Announcements, and Calendar', ''],
-   ['Tools and their links', 'Tools → Edit tools', ''],
-   ['Rooms people can book', 'Admin → Spaces', ''],
-   ['Welcome, first steps, links and FAQ for new people', 'Start here (tap any text)', ''],
-   ['Change how a page looks', 'Edit page (top of the site)', '']
-  ].forEach(r => add(r, 'tr'));
-  add([''], 'gap');
-
+  const q = s => String(s).replace(/"/g, "'");
+  const link = (url, text) => url ? '=HYPERLINK("' + url.replace(/"/g, '') + '","' + q(text) + '")' : text + ' (not set yet)';
   const gid = n => { const x = ss.getSheetByName(n); return x ? '#gid=' + x.getSheetId() : ''; };
-  const tabLink = n => gid(n) ? '=HYPERLINK("' + gid(n) + '","' + n + '")' : n;
-  add(['What each tab holds'], 'h');
-  add(['Tap a tab name to open it. The full guide to every column is further down, and you can hover over any column title in a tab to see what it means.'], 'sub');
-  add(['Tab', 'What is in it', 'Change it by hand?'], 'th');
-  const T = [
-    ['Start Here', 'This page.', 'Yes. It is only a guide.', 'ok'],
-    ['Settings', 'The school\'s settings, saved as code-like text. See "Settings, row by row" below.', 'No. Use Admin on the site. One missing bracket can stop the site loading.', 'no'],
-    ['People', 'Every staff and family account.', 'Only to fix a typo in a name or email. Never change id, pin, salt or token.', 'mid'],
-    ['Classrooms', 'Classroom names, grades and colours.', 'Names and grades are fine. Do not change id.', 'mid'],
-    ['Posts', 'Staff feed, family feed and group posts.', 'No. Edit or remove posts on the site.', 'no'],
-    ['Replies', 'Replies under posts.', 'No.', 'no'],
-    ['Reactions', 'Reactions people gave posts.', 'No.', 'no'],
-    ['Letters', 'Staff letters and shout-outs.', 'No. Private; read only.', 'no'],
-    ['Messages', 'Family messages with staff.', 'No. Private; read only.', 'no'],
-    ['Calendar', 'Calendar events.', 'Better on the site. If you must: dates as 2026-01-15, times as 13:30.', 'mid'],
-    ['Announcements', 'Announcements.', 'Better on the site.', 'mid'],
-    ['Tools', 'The tool network.', 'Better on the site (Tools → Edit tools).', 'mid'],
-    ['Groups', 'Collab groups.', 'No. Use Groups on the site.', 'no'],
-    ['Spaces', 'Rooms people can book.', 'No. Use Admin → Spaces.', 'no'],
-    ['Bookings', 'Space bookings and requests.', 'No. Use Spaces on the site.', 'no'],
-    ['Page Edits', 'Changes made with Edit page.', 'No. Use Edit page.', 'no'],
-    ['Page Pictures', 'Pictures added with Edit page.', 'No. Use Edit page.', 'no']
-  ];
-  T.forEach(r => add([tabLink(r[0]), r[1], r[2]], 'tab-' + r[3]));
-  add([''], 'gap');
+  const tabLink = n => gid(n) ? '=HYPERLINK("' + gid(n) + '","' + q(n) + '")' : n;
 
-  add(['Tab by tab: what every column means'], 'h');
-  add(['How to read the tabs: each tab is a list, one row per thing. Many columns hold an id, a code the site uses to connect things. For example, a post\'s uid is the id of the person in People who wrote it. To find who that is, copy the code and use Edit → Find in People. Lists (like a person\'s classrooms) are saved as text in square brackets. ' + TIME_NOTE], 'sub');
-  Object.keys(TAB_GUIDE_).forEach(t => {
-    const g = TAB_GUIDE_[t], n = TAB_NAMES[t];
-    add([tabLink(n), 'Each row is ' + g.row + '.', ''], 'tabh');
-    add(['Column', 'What it means', 'Example'], 'th');
-    Object.keys(g.cols).forEach(c => { const v = g.cols[c]; add([c, v[0].replace(' ' + TIME_NOTE, ' (a time number: see How to read the tabs above).'), v[1] === 'never change' ? 'Do not change' : v[1]], v[1] === 'never change' ? 'colno' : 'col'); });
-    add([''], 'gap');
+  /* ---- a small canvas: 7 columns (A, C, E, G are gaps; B, D, F hold content) ---- */
+  const W = 7, cells = [], merges = [], heights = {}, borders = [];
+  let r = 0;
+  const blank = () => ({ v: '', bg: '#ffffff', fc: '#1d2433', fw: 'normal', fs: 11, fi: 'normal', ha: 'left', va: 'top', ff: 'Arial' });
+  const row = h => { r++; cells[r] = []; for (let c = 1; c <= W; c++) cells[r][c] = blank(); if (h) heights[r] = h; return r; };
+  const put = (rr, c, v, st) => Object.assign(cells[rr][c], st || {}, v != null ? { v: v } : {});
+  const span = (rr, c1, c2, v, st) => { for (let c = c1; c <= c2; c++) put(rr, c, c === c1 ? v : null, st); if (c2 > c1) merges.push([rr, c1, c2]); };
+  const band = (rr, bg) => { for (let c = 1; c <= W; c++) cells[rr][c].bg = bg; };
+  const lines = (t, px, fs) => Math.max(1, String(t).split('\n').reduce((n, p) => n + Math.ceil((p.length * (fs || 11) * 0.55) / px || 1), 0));
+  const fitH = (t, px, fs, pad) => Math.round(lines(t, px, fs) * (fs || 11) * 1.45 + (pad == null ? 10 : pad));
+  const gap = h => row(h || 14);
+  const heading = (t, sub) => {
+    gap(18); const rr = row(34); span(rr, 2, 6, t, { fs: 16, fw: 'bold', fc: acc, va: 'bottom' }); borders.push([rr, 2, 6, acc]);
+    if (sub) { const s = row(); span(s, 2, 6, sub, { fc: '#5d6678', fs: 10 }); heights[s] = fitH(sub, 900, 10); }
+    gap(6);
+  };
+
+  /* ---- 1. banner ---- */
+  let t = row(18); band(t, acc);
+  t = row(46); band(t, acc); span(t, 2, 6, school + '  ·  SchoolHub sheet', { fs: 24, fw: 'bold', fc: '#ffffff', va: 'middle' });
+  t = row(); band(t, acc); const lead = 'This sheet is where the school\'s SchoolHub site keeps everything. Most days you never need to open it: do your work on the site. Use this page to find a link, understand a tab, or fix a problem.';
+  span(t, 2, 6, lead, { fs: 12, fc: '#ffffff' }); heights[t] = fitH(lead, 900, 12, 16);
+  t = row(14); band(t, acc);
+
+  /* ---- 2. link buttons ---- */
+  heading('Links');
+  const btn = (rr, c, label, url, desc, rr2) => { put(rr, c, url ? link(url, label) : label, { bg: url ? acc : '#eceef2', fc: url ? '#ffffff' : '#5d6678', fw: 'bold', fs: 12, ha: 'center', va: 'middle' }); put(rr2, c, desc, { fc: '#5d6678', fs: 10, ha: 'center' }); };
+  let b1 = row(40), d1 = row();
+  btn(b1, 2, 'Open the school site', site, 'Where staff and families sign in.', d1);
+  btn(b1, 4, 'Setup guide (with pictures)', site ? site + 'setup.html' : '', 'Setting up, updating, copying for a new school.', d1);
+  btn(b1, 6, 'Web app link', webApp, 'Goes in config.js on GitHub. Stays the same.', d1);
+  gap(8); let b2 = row(40), d2 = row();
+  btn(b2, 2, 'Private photos folder', photos, 'Photos from posts. Keep it private.', d2);
+  btn(b2, 4, 'Apps Script: Extensions → Apps Script', '', 'The code. Only change it to update SchoolHub.', d2);
+  btn(b2, 6, 'Refresh this page: SchoolHub menu', '', 'Rebuilds this page with the newest links.', d2);
+
+  /* ---- 3. map of the sheet ---- */
+  heading('Map of this sheet', 'Every tab, grouped by colour (the tabs along the bottom use the same colours). Tap a tab name to open it. The coloured tag says whether you can change it by hand.');
+  let lg = row(26);
+  [['ok', 2], ['mid', 4], ['no', 6]].forEach(([s, c]) => put(lg, c, '●  ' + STATUS_[s][0], { bg: STATUS_[s][2], fc: STATUS_[s][1], fw: 'bold', ha: 'center', va: 'middle' }));
+  TAB_GROUPS_.forEach((g, gi) => {
+    const items = TAB_INFO_.filter(i => i[1] === gi);
+    gap(10); const gr = row(24); span(gr, 2, 6, g[0].toUpperCase(), { fc: g[1], fw: 'bold', fs: 10, va: 'bottom' }); borders.push([gr, 2, 6, g[1]]);
+    for (let k = 0; k < items.length; k += 3) {
+      const h1 = row(30), h2 = row(), h3 = row(24); let tall = 30;
+      items.slice(k, k + 3).forEach((i, j) => {
+        const c = 2 + j * 2, st = STATUS_[i[2]], n = tabName_(i[0]);
+        const rowText = i[0] === 'settings' ? 'One row = one school setting.' : 'One row = ' + TAB_GUIDE_[i[0]].row + '.';
+        put(h1, c, tabLink(n), { bg: g[1], fc: '#ffffff', fw: 'bold', fs: 13, va: 'middle' });
+        put(h2, c, rowText, { bg: g[2], fs: 10 });
+        put(h3, c, '●  ' + st[0] + '. ' + i[3], { bg: st[2], fc: st[1], fs: 9, fw: 'bold', va: 'middle' });
+        tall = Math.max(tall, fitH(rowText, 260, 10, 12));
+      });
+      heights[h2] = tall; heights[h3] = Math.max(24, ...items.slice(k, k + 3).map(i => fitH('●  ' + STATUS_[i[2]][0] + '. ' + i[3], 260, 9, 8)));
+      gap(8);
+    }
   });
-  add([tabLink('Settings'), 'Settings, row by row. Each row is one school setting (key, then value). Change these on the site.', ''], 'tabh');
-  add(['Setting (key)', 'What it controls', ''], 'th');
-  SETTINGS_GUIDE_.forEach(r => add([r[0], r[1], ''], 'col'));
-  add([''], 'gap');
 
-  add(['Good to know'], 'h');
-  [['Do not rename, reorder or delete the tabs or the top row of any tab.', 'The site finds everything by those names. You can add your own columns at the far right; the site leaves them alone.'],
-   ['Do not share this sheet with staff or families.', 'Anyone with this sheet can see every email, message and post. People use the site, which only shows them what they are allowed to see.'],
-   ['Undo a mistake', 'File → Version history → See version history. Pick a time before the mistake and Restore this version.'],
-   ['Make a backup', 'File → Make a copy. Keep it in the school\'s own Google account; it holds private information.'],
-   ['Copy SchoolHub for another school', 'Start a brand new sheet for that school (see the setup guide). Never reuse this one: every school keeps its own people and posts.']
-  ].forEach(r => add([r[0], r[1]], 'note'));
-  add([''], 'gap');
+  /* ---- 4. how the tabs connect ---- */
+  heading('How the tabs connect', 'Tabs point to each other with ids (codes). Follow the arrow: a reply\'s pid is the id of a post, and the post\'s uid is the id of the person who wrote it. To find a row, copy the code and use Edit → Find in the tab it points to.');
+  const gOf = k => TAB_GROUPS_[(TAB_INFO_.find(i => i[0] === k) || [0, 6])[1]];
+  [['comments', 'pid', 'posts'], ['reacts', 'pid', 'posts'], ['posts', 'uid', 'users'], ['posts', 'room', 'rooms'], ['posts', 'grp', 'groups'], ['users', 'rooms', 'rooms'], ['msgs', 'from / to', 'users'], ['letters', 'from / to', 'users'], ['events', 'room', 'rooms'], ['groups', 'members', 'users'], ['bookings', 'sid', 'spaces'], ['bookings', 'uid', 'users']].forEach(([a, col, z]) => {
+    const rr = row(28), ga = gOf(a), gz = gOf(z);
+    put(rr, 2, tabLink(tabName_(a)), { bg: ga[1], fc: '#ffffff', fw: 'bold', ha: 'center', va: 'middle' });
+    put(rr, 4, '———  ' + col + '  ———▶', { fc: '#5d6678', ha: 'center', va: 'middle', ff: 'Roboto Mono', fs: 10 });
+    put(rr, 6, tabLink(tabName_(z)), { bg: gz[1], fc: '#ffffff', fw: 'bold', ha: 'center', va: 'middle' });
+    gap(4);
+  });
+  const tn = row(); span(tn, 2, 6, 'Lists, like a person\'s classrooms, are saved as text in square brackets: ["id1","id2"].   A long number like 1765569600000 is a date and time. To read it, type =EPOCHTODATE(cell/1000) in an empty cell to the far right.', { fc: '#5d6678', fs: 10, bg: '#f6f4ef' }); heights[tn] = 40;
 
-  add(['If something goes wrong'], 'h');
-  add(['What you see', 'What to do', ''], 'th');
-  [['The site says "The school sheet is not answering."', 'In Apps Script: Deploy → Manage deployments. Check it is a Web app, Execute as Me, Who has access Anyone. Check the link in config.js matches the web app link above.'],
-   ['I pasted new code but the site did not change.', 'Deploy → Manage deployments → pencil → Version: New version → Deploy. Saving the code alone does not update the site.'],
-   ['Google asks for permission again.', 'Normal after new code. Run any function once (for example startHere), tap Review permissions, pick the school account and Allow.'],
-   ['Someone sees "Too many tries."', 'Five wrong PINs locks the account for 15 minutes. Wait, or give them a New PIN from Admin → People.'],
-   ['A post or person disappeared.', 'Removing a person on the site also removes what they posted. Use File → Version history to look back if it was a mistake.'],
-   ['A date shows the wrong day or as a number.', 'Change it on the site. If typed here, use 2026-01-15 for dates and 13:30 for times.']
-  ].forEach(r => add([r[0], r[1]], 'note'));
-  add([''], 'gap');
-  add(['SchoolHub ' + (typeof SH_VERSION !== 'undefined' ? 'v' + SH_VERSION : '') + ' · Start Here refreshed ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'MMM d, yyyy h:mm a')], 'foot');
+  /* ---- 5. do it on the site ---- */
+  heading('Do these on the site, not in this sheet');
+  [['Add, remove or change a person', 'Admin → People'], ['Someone forgot their PIN or is locked out', 'Admin → People → New PIN'], ['Approve join requests and posts', 'Admin → Approvals'], ['Add or rename classrooms', 'Admin → Classrooms'], ['School name, colours, logo, contact', 'Admin → Look and contact'], ['Turn features on or off', 'Admin → Features'], ['Rename roles or change what they can do', 'Admin → Roles'], ['Announcements and calendar events', 'Admin → Announcements, and Calendar'], ['Tools and their links', 'Tools → Edit tools'], ['Rooms people can book', 'Admin → Spaces'], ['Welcome, first steps, links and FAQ', 'Start here (tap any text)'], ['Change how a page looks', 'Edit page (top of the site)']
+  ].forEach(([a, z]) => { const rr = row(26); put(rr, 2, a, { va: 'middle' }); put(rr, 4, '▶', { fc: acc, ha: 'center', va: 'middle', fw: 'bold' }); put(rr, 6, z, { bg: '#eef3f8', fc: acc, fw: 'bold', va: 'middle' }); merges.push([rr, 4, 4]); gap(3); });
 
-  if (sh.getMaxRows() < rows.length + 2) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 2 - sh.getMaxRows());
-  if (sh.getMaxColumns() < 3) sh.insertColumnsAfter(sh.getMaxColumns(), 3 - sh.getMaxColumns());
-  sh.getRange(1, 1, rows.length, 3).setHorizontalAlignment('left');
-  sh.getRange(1, 3, rows.length, 1).setNumberFormat('@');   // examples stay as typed (no formulas in column C)
-  sh.getRange(1, 1, rows.length, 3).setValues(rows);
-  sh.setColumnWidth(1, 300); sh.setColumnWidth(2, 360); sh.setColumnWidth(3, 460);
-  const extraC = sh.getMaxColumns() - 3; if (extraC > 0) sh.deleteColumns(4, extraC);
-  const extraR = sh.getMaxRows() - rows.length - 2; if (extraR > 0) sh.deleteRows(rows.length + 3, extraR);
+  /* ---- 6. tab by tab ---- */
+  heading('Tab by tab: what every column means', 'Hover over any column title in a tab to see the same explanation. Red rows (and red column titles in the tabs) must never be changed.');
+  TAB_INFO_.filter(i => TAB_GUIDE_[i[0]]).forEach(i => {
+    const gd = TAB_GUIDE_[i[0]], g = TAB_GROUPS_[i[1]], st = STATUS_[i[2]];
+    gap(12);
+    const hr = row(32); put(hr, 2, tabLink(tabName_(i[0])), { bg: g[1], fc: '#ffffff', fw: 'bold', fs: 14, va: 'middle' });
+    span(hr, 4, 6, 'One row = ' + gd.row + '.', { bg: g[1], fc: '#ffffff', fi: 'italic', va: 'middle' }); for (let c = 3; c <= 3; c++) cells[hr][c].bg = g[1];
+    const sr = row(22); span(sr, 2, 6, '●  ' + st[0] + '. ' + i[3], { bg: st[2], fc: st[1], fw: 'bold', fs: 10, va: 'middle' });
+    const th = row(22); [[2, 'Column'], [4, 'What it means'], [6, 'Example']].forEach(([c, v]) => put(th, c, v, { bg: g[2], fw: 'bold', fs: 10, va: 'middle' })); cells[th][3].bg = cells[th][5].bg = g[2];
+    Object.keys(gd.cols).forEach((c, n) => {
+      const v = gd.cols[c], never = v[1] === 'never change', zebra = n % 2 ? '#f7f8fa' : '#ffffff';
+      const text = v[0].replace(' ' + TIME_NOTE, ' (a time number: see How the tabs connect).');
+      const rr = row(); for (let k = 2; k <= 6; k++) cells[rr][k].bg = never ? '#fdf1ef' : zebra;
+      put(rr, 2, c, { ff: 'Roboto Mono', fs: 10, fw: 'bold', fc: never ? '#b3392f' : g[1] });
+      put(rr, 4, text, { fs: 10 });
+      put(rr, 6, never ? 'Do not change' : v[1], { fs: 10, fc: never ? '#b3392f' : '#5d6678', fw: never ? 'bold' : 'normal' });
+      heights[rr] = Math.max(22, fitH(text, 300, 10, 8), fitH(v[1] || '', 300, 10, 8));
+    });
+  });
+  gap(12);
+  const shr = row(32); put(shr, 2, tabLink('Settings'), { bg: TAB_GROUPS_[6][1], fc: '#ffffff', fw: 'bold', fs: 14, va: 'middle' }); span(shr, 4, 6, 'One row = one school setting (key, then value).', { bg: TAB_GROUPS_[6][1], fc: '#ffffff', fi: 'italic', va: 'middle' }); cells[shr][3].bg = TAB_GROUPS_[6][1];
+  const ssr = row(22); span(ssr, 2, 6, '●  ' + STATUS_.no[0] + '. Change these in Admin on the site.', { bg: STATUS_.no[2], fc: STATUS_.no[1], fw: 'bold', fs: 10, va: 'middle' });
+  SETTINGS_GUIDE_.forEach((s, n) => { const rr = row(); for (let k = 2; k <= 6; k++) cells[rr][k].bg = n % 2 ? '#f7f8fa' : '#ffffff'; put(rr, 2, s[0], { ff: 'Roboto Mono', fs: 10, fw: 'bold', fc: TAB_GROUPS_[6][1] }); span(rr, 4, 6, s[1], { fs: 10 }); heights[rr] = Math.max(22, fitH(s[0], 260, 10, 8), fitH(s[1], 620, 10, 8)); });
+
+  /* ---- 7. good to know + fixes ---- */
+  const cardList = (title, list, tint, fc) => {
+    heading(title);
+    list.forEach(([a, z]) => { const rr = row(); put(rr, 2, a, { bg: tint, fc: fc, fw: 'bold', va: 'middle' }); span(rr, 4, 6, z, { bg: '#fafafa', va: 'middle' }); cells[rr][3].bg = tint; heights[rr] = Math.max(34, fitH(a, 250, 11, 12), fitH(z, 620, 11, 12)); gap(4); });
+  };
+  cardList('Good to know', [
+    ['Do not rename, reorder or delete tabs or top rows.', 'The site finds everything by those names. You can add your own columns at the far right; the site leaves them alone.'],
+    ['Do not share this sheet with staff or families.', 'Anyone with the sheet can see every email, message and post. People use the site, which only shows what they are allowed to see.'],
+    ['Undo a mistake', 'File → Version history → See version history. Pick a time before the mistake, then Restore this version.'],
+    ['Make a backup', 'File → Make a copy. Keep it in the school\'s own Google account: it holds private information.'],
+    ['Copy SchoolHub for another school', 'Start a brand new sheet (see the setup guide). Never reuse this one: every school keeps its own people and posts.']
+  ], '#fff1db', '#7a4700');
+  cardList('If something goes wrong', [
+    ['The site says "The school sheet is not answering."', 'Apps Script → Deploy → Manage deployments. Check: Web app, Execute as Me, Who has access Anyone. Check the link in config.js matches the Web app link button above.'],
+    ['I pasted new code but the site did not change.', 'Deploy → Manage deployments → pencil → Version: New version → Deploy. Saving the code alone does not update the site.'],
+    ['Google asks for permission again.', 'Normal after new code. Run any function once (for example startHere), tap Review permissions, pick the school account and Allow.'],
+    ['Someone sees "Too many tries."', 'Five wrong PINs locks the account for 15 minutes. Wait, or give a New PIN from Admin → People.'],
+    ['A post or person disappeared.', 'Removing a person on the site also removes what they posted. File → Version history lets you look back.'],
+    ['A date shows the wrong day or as a number.', 'Change it on the site. If typed here: 2026-01-15 for dates, 13:30 for times.']
+  ], '#fbe4e1', '#8f2a22');
+  gap(16); const ft = row(20); span(ft, 2, 6, 'SchoolHub ' + (typeof SH_VERSION !== 'undefined' ? 'v' + SH_VERSION : '') + '  ·  Start Here refreshed ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'MMM d, yyyy h:mm a'), { fs: 9, fc: '#5d6678' });
+  gap(20);
+
+  /* ---- write it all at once ---- */
+  const N = r;
+  if (sh.getMaxRows() < N) sh.insertRowsAfter(sh.getMaxRows(), N - sh.getMaxRows());
+  if (sh.getMaxColumns() < W) sh.insertColumnsAfter(sh.getMaxColumns(), W - sh.getMaxColumns());
+  if (sh.getMaxRows() > N) sh.deleteRows(N + 1, sh.getMaxRows() - N);
+  if (sh.getMaxColumns() > W) sh.deleteColumns(W + 1, sh.getMaxColumns() - W);
+  const grid = k => { const out = []; for (let i = 1; i <= N; i++) { const a = []; for (let c = 1; c <= W; c++) a.push(cells[i][c][k]); out.push(a); } return out; };
+  const all = sh.getRange(1, 1, N, W);
+  all.setValues(grid('v')).setBackgrounds(grid('bg')).setFontColors(grid('fc')).setFontWeights(grid('fw')).setFontSizes(grid('fs'))
+    .setFontStyles(grid('fi')).setHorizontalAlignments(grid('ha')).setVerticalAlignments(grid('va')).setFontFamilies(grid('ff')).setWrap(true);
+  merges.forEach(m => { if (m[2] > m[1]) sh.getRange(m[0], m[1], 1, m[2] - m[1] + 1).merge(); });
+  borders.forEach(b => sh.getRange(b[0], b[1], 1, b[2] - b[1] + 1).setBorder(null, null, true, null, null, null, b[3], SpreadsheetApp.BorderStyle.SOLID_MEDIUM));
+  [18, 260, 18, 300, 18, 300, 18].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  for (let i = 1; i <= N; i++) sh.setRowHeight(i, heights[i] || 24);
   sh.setHiddenGridlines(true);
-  const all = sh.getRange(1, 1, rows.length, 3);
-  all.setFontFamily('Arial').setFontSize(11).setVerticalAlignment('top').setWrap(true).setFontColor('#1d2433');
-  fmt.forEach(([r, k]) => {
-    const row = sh.getRange(r, 1, 1, 3);
-    if (k === 'title') { row.merge().setFontSize(22).setFontWeight('bold').setBackground(acc).setFontColor('#ffffff'); sh.setRowHeight(r, 52); row.setVerticalAlignment('middle'); }
-    else if (k === 'lead') { row.merge().setFontSize(12).setBackground(soft); sh.setRowHeight(r, 54); }
-    else if (k === 'gap') { sh.setRowHeight(r, 12); }
-    else if (k === 'h') { row.merge().setFontSize(15).setFontWeight('bold').setFontColor(acc); sh.setRowHeight(r, 34); row.setVerticalAlignment('bottom').setBorder(null, null, true, null, null, null, acc, SpreadsheetApp.BorderStyle.SOLID_MEDIUM); }
-    else if (k === 'th') { row.setFontWeight('bold').setBackground(soft); }
-    else if (k === 'sub') { row.merge().setFontColor('#5d6678'); sh.setRowHeight(r, 48); }
-    else if (k === 'tabh') { sh.getRange(r, 1).setFontSize(13).setFontWeight('bold').setFontColor(acc); sh.getRange(r, 2, 1, 2).merge().setFontStyle('italic'); row.setBackground('#eef3f8'); }
-    else if (k === 'col' || k === 'colno') { sh.getRange(r, 1).setFontFamily('Roboto Mono').setFontSize(10); sh.getRange(r, 3).setFontColor(k === 'colno' ? '#b3392f' : '#5d6678').setFontSize(10); row.setBorder(null, null, true, null, null, null, line, SpreadsheetApp.BorderStyle.DOTTED); }
-    else if (k === 'foot') { row.merge().setFontSize(9).setFontColor('#5d6678'); }
-    else if (k === 'note') { sh.getRange(r, 1).setFontWeight('bold'); sh.getRange(r, 2, 1, 2).merge(); row.setBorder(null, null, true, null, null, null, line, SpreadsheetApp.BorderStyle.SOLID); }
-    else if (k === 'tr') { sh.getRange(r, 2).setFontWeight('bold'); row.setBorder(null, null, true, null, null, null, line, SpreadsheetApp.BorderStyle.SOLID); }
-    else if (k.indexOf('tab-') === 0) { sh.getRange(r, 1).setFontWeight('bold'); sh.getRange(r, 3).setBackground({ ok: ok, no: no, mid: mid }[k.slice(4)]); row.setBorder(null, null, true, null, null, null, line, SpreadsheetApp.BorderStyle.SOLID); }
-  });
-  // link rows: bold name, coloured link
-  rows.forEach((r, i) => { if (String(r[1]).indexOf('=HYPERLINK') === 0) { sh.getRange(i + 1, 1).setFontWeight('bold'); sh.getRange(i + 1, 2).setFontColor(acc).setFontWeight('bold'); } if (String(r[0]).indexOf('=HYPERLINK("#gid') === 0) sh.getRange(i + 1, 1).setFontColor(acc).setFontWeight('bold'); });
-  noteHeaders_();
   sh.setTabColor(acc);
-  sh.setFrozenRows(0);
   try { sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(p => p.remove()); sh.protect().setWarningOnly(true).setDescription('Start Here is a guide. Refresh it from the SchoolHub menu.'); } catch (e) { }
+  noteHeaders_();
   SpreadsheetApp.flush();
   return 'Start Here is ready.';
 }
