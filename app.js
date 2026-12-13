@@ -687,11 +687,74 @@ let spT;
 function saveSpaceSettings(patch) { const s = S.d.settings; s.spaceRules = Object.assign({}, R(), patch.rules || {}); if (patch.specialDays) s.specialDays = patch.specialDays; clearTimeout(spT); spT = setTimeout(() => act('saveSpaceSettings', { rules: s.spaceRules, specialDays: s.specialDays || [] }, 'Saved'), 400); }
 
 /* ---------- admin ---------- */
-const ATABS = [['overview', 'Overview', null], ['approvals', 'Approvals', null], ['people', 'People', 'people'], ['rooms', 'Classrooms', 'rooms'], ['roles', 'Roles', 'settings'], ['features', 'Features', 'settings'], ['look', 'Look and contact', 'settings'], ['news', 'Announcements', 'news'], ['spacesetup', 'Spaces', 'spaces'], ['copy', 'Copy for another school', 'settings']];
+const ATABS = [['overview', 'Overview', null], ['data', 'School data', 'settings'], ['approvals', 'Approvals', null], ['people', 'People', 'people'], ['rooms', 'Classrooms', 'rooms'], ['roles', 'Roles', 'settings'], ['features', 'Features', 'settings'], ['look', 'Look and contact', 'settings'], ['news', 'Announcements', 'news'], ['spacesetup', 'Spaces', 'spaces'], ['copy', 'Copy for another school', 'settings']];
+/* ---------- Admin → School data: every tab of the sheet as a readable list ---------- */
+const DGROUPS = [['People and classrooms', '#1f5f99'], ['Posts and feeds', '#2f7d6d'], ['Messages', '#7a4fa8'], ['Calendar and news', '#c0661f'], ['Tools and groups', '#4f7a28'], ['Spaces', '#8a5a3c'], ['How the site looks', '#5d6678']];
+function dDate(t) { if (!t) return ''; const d = new Date(Number(t)); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
+function dDay(s) { if (!s) return ''; const d = new Date(s + 'T12:00:00'); return isNaN(d) ? s : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); }
+function dTime(s) { if (!s) return ''; const [h, m] = String(s).split(':').map(Number); if (isNaN(h)) return s; return ((h % 12) || 12) + ':' + String(m || 0).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); }
+function dTables(D) {
+  const nm = id => { const u = (D.users || []).find(x => String(x.id) === String(id)); return u ? u.name : (id ? 'Former member' : ''); };
+  const rm = id => !id || id === 'all' ? 'Whole school' : ((D.rooms || []).find(x => String(x.id) === String(id)) || {}).name || 'Classroom';
+  const gp = id => ((D.groups || []).find(x => String(x.id) === String(id)) || {}).name || '';
+  const sp = id => ((D.spaces || []).find(x => String(x.id) === String(id)) || {}).name || '';
+  const post = id => { const p = (D.posts || []).find(x => String(x.id) === String(id)); return p ? (p.title || String(p.text || '').slice(0, 60)) : 'Removed post'; };
+  const where = p => p.aud === 'staff' ? 'Staff feed' : p.aud === 'group' ? 'Group: ' + gp(p.grp) : 'Family feed: ' + rm(p.room);
+  const to = t => String(t || '').indexOf('room:') === 0 ? rm(String(t).slice(5)) + ' team' : nm(t);
+  const count = (list, key, id) => (list || []).filter(x => String(x[key]) === String(id)).length;
+  const freq = { once: 'Once', daily: 'Every school day', weekly: 'Weekly', biweekly: 'Every other week' };
+  const stat = s => s === 'ok' ? 'Approved' : s === 'pending' ? 'Waiting' : s === 'denied' ? 'Said no' : s || '';
+  // [key, title, group, note, columns: [label, value fn, sort fn?], where to change it]
+  return [
+    ['users', 'People', 0, 'Every account, and people who asked to join.', [['Name', u => u.name], ['Email', u => u.email], ['Role', u => roleName(u.role)], ['Classrooms', u => (u.rooms || []).map(rm).join(', ')], ['Status', u => u.status === 'pending' ? 'Asked to join' : u.locked ? 'Locked (too many tries)' : u.mustChange ? 'Has not picked a PIN yet' : 'Active'], ['Job or child', u => u.title || u.child || ''], ['Last active', u => u.last ? dDate(u.last) : 'Never', u => Number(u.last || 0)], ['Joined', u => dDate(u.joined), u => Number(u.joined || 0)]], 'people'],
+    ['rooms', 'Classrooms', 0, 'Each classroom and who is in it.', [['Classroom', r => r.name], ['Grades', r => r.grade], ['Staff', r => (D.users || []).filter(u => u.role !== 'family' && (u.rooms || []).map(String).includes(String(r.id))).map(u => u.name).join(', ')], ['Families', r => String((D.users || []).filter(u => u.role === 'family' && (u.rooms || []).map(String).includes(String(r.id))).length), r => (D.users || []).filter(u => u.role === 'family' && (u.rooms || []).map(String).includes(String(r.id))).length]], 'rooms'],
+    ['posts', 'Posts', 1, 'Staff feed, family feed and group posts.', [['Posted', p => dDate(p.ts), p => Number(p.ts || 0)], ['By', p => nm(p.uid)], ['Where', where], ['Post', p => (p.title ? p.title + ': ' : '') + String(p.text || '').slice(0, 120) + (p.photo ? ' [photo]' : '')], ['Status', p => (p.status === 'pending' ? 'Waiting for approval' : 'Showing') + (p.pinned ? ', pinned' : '')], ['Replies', p => String(count(D.comments, 'pid', p.id)), p => count(D.comments, 'pid', p.id)], ['Reactions', p => String(count(D.reacts, 'pid', p.id)), p => count(D.reacts, 'pid', p.id)]], 'tab:staff'],
+    ['comments', 'Replies', 1, 'Replies under posts.', [['When', c => dDate(c.ts), c => Number(c.ts || 0)], ['By', c => nm(c.uid)], ['On post', c => post(c.pid)], ['Reply', c => c.text]], 'tab:family'],
+    ['reacts', 'Reactions', 1, 'Reactions people gave posts.', [['Who', r => nm(r.uid)], ['Reaction', r => r.r], ['On post', r => post(r.pid)]], ''],
+    ['letters', 'Letters', 1, 'Who wrote to whom. What they wrote stays private.', [['When', l => dDate(l.ts), l => Number(l.ts || 0)], ['From', l => nm(l.from)], ['To', l => nm(l.to)], ['Shout-out', l => l.shout === true || l.shout === 'TRUE' ? 'Yes' : 'No']], 'tab:letters'],
+    ['msgs', 'Messages', 2, 'Who messaged whom. What they wrote stays private.', [['When', m => dDate(m.ts), m => Number(m.ts || 0)], ['From', m => nm(m.from)], ['To', m => to(m.to)], ['Read', m => m.read === true || m.read === 'TRUE' ? 'Yes' : 'Not yet']], 'tab:messages'],
+    ['events', 'Calendar', 3, 'Calendar events.', [['Day', e => dDay(e.date), e => e.date || ''], ['Time', e => dTime(e.time) + (e.end ? ' to ' + dTime(e.end) : '')], ['Event', e => e.title], ['Where', e => e.where], ['Who sees it', e => audLabel(e.aud, e.room)], ['Added by', e => nm(e.uid)]], 'tab:calendar'],
+    ['news', 'Announcements', 3, 'Announcements and how long they show.', [['Posted', n => dDate(n.ts), n => Number(n.ts || 0)], ['Title', n => n.title], ['Who sees it', n => audLabel(n.aud)], ['Shows until', n => n.until ? dDay(n.until) : 'No end date', n => n.until || '9999'], ['By', n => nm(n.uid)]], 'news'],
+    ['tools', 'Tools', 4, 'The tool network.', [['Tool', t => t.name], ['Group', t => t.cat], ['Who sees it', t => t.hidden === true || t.hidden === 'TRUE' ? 'Hidden' : (t.roles || []).map(r => r === 'public' ? 'Anyone' : roleName(r)).join(', ')], ['Link', t => t.url || 'Not connected yet'], ['Own sign-in', t => t.signin === true || t.signin === 'TRUE' ? 'Yes' : 'No']], 'tab:tools'],
+    ['groups', 'Groups', 4, 'Collab groups and their members.', [['Group', g => g.name], ['About', g => g.desc], ['Members', g => (g.members || []).map(nm).join(', ')], ['Made by', g => nm(g.owner)], ['Made', g => dDate(g.ts), g => Number(g.ts || 0)]], 'tab:groups'],
+    ['spaces', 'Spaces', 5, 'Rooms people can book.', [['Space', s => s.name], ['Notes', s => s.notes], ['Bookings', s => String(count(D.bookings, 'sid', s.id)), s => count(D.bookings, 'sid', s.id)]], 'spacesetup'],
+    ['bookings', 'Bookings', 5, 'Space bookings and requests.', [['Day', b => dDay(b.date) + (b.endDate ? ' to ' + dDay(b.endDate) : ''), b => b.date || ''], ['Time', b => dTime(b.time) + (b.endTime ? ' to ' + dTime(b.endTime) : '')], ['Space', b => sp(b.sid)], ['For', b => b.title + (b.grp ? ' (' + b.grp + ')' : '')], ['Booked by', b => nm(b.uid)], ['Repeats', b => (freq[b.freq] || 'Once') + (b.until ? ' until ' + dDay(b.until) : '')], ['Status', b => stat(b.status)]], 'tab:spaces'],
+    ['pageedits', 'Page Edits', 6, 'Parts of pages changed with Edit page.', [['Part of the site', x => x.id], ['Changed', x => dDate(x.ts), x => Number(x.ts || 0)], ['By', x => nm(x.uid)]], ''],
+    ['pagepics', 'Page Pictures', 6, 'Pictures added with Edit page.', [['Picture', x => x.id], ['Added', x => dDate(x.ts), x => Number(x.ts || 0)]], '']
+  ];
+}
+async function loadAdminData() { S.adLoading = true; try { const j = await call('adminData', {}); S.ad = j.data; S.adAt = Date.now(); } catch (e) { S.adErr = e.message; } S.adLoading = false; if (S.tab === 'admin' && S.at === 'data') render(); }
+function aData() {
+  if (!S.ad && !S.adLoading && !S.adErr) loadAdminData();
+  if (S.adErr) return `<div class="card stack"><h2>School data</h2><p>${esc(S.adErr)}</p><p class="muted">If this school's sheet has older code, paste the newest Core.gs into its Apps Script and deploy a new version.</p><div><button class="btn" type="button" data-act="adReload">Try again</button></div></div>`;
+  if (!S.ad) return `<div class="card"><h2>School data</h2><p class="muted">Loading everything from the school sheet…</p></div>`;
+  const T = dTables(S.ad), key = S.adT || 'users', t = T.find(x => x[0] === key) || T[0], [k, title, gi, note, cols, edit] = t;
+  const g = DGROUPS[gi], rowsAll = S.ad[k] || [], q = (S.adQ || '').toLowerCase();
+  let rows = rowsAll.map(r => ({ r, v: cols.map(c => String(c[1](r) == null ? '' : c[1](r))) })).filter(x => !q || x.v.join(' ').toLowerCase().includes(q));
+  const sc = S.adSort && S.adSort.k === k ? S.adSort : null;
+  if (sc) { const c = cols[sc.c], f = c[2] || (r => String(c[1](r) || '').toLowerCase()); rows.sort((a, b) => { const x = f(a.r), y = f(b.r); return (x > y ? 1 : x < y ? -1 : 0) * (sc.dir || 1); }); }
+  const nav = DGROUPS.map((gg, i) => { const items = T.filter(x => x[2] === i); return `<div class="ad-g"><div class="ad-gl" style="color:${gg[1]}">${esc(gg[0])}</div>${items.map(x => `<button type="button" class="ad-t" data-act="adTable" data-id="${x[0]}" aria-pressed="${x[0] === k}" style="--c:${gg[1]}"><span>${esc(x[1])}</span><b>${(S.ad[x[0]] || []).length}</b></button>`).join('')}</div>`; }).join('');
+  const editBtn = edit ? (edit.startsWith('tab:') ? `<button class="btn sm" type="button" data-tab="${edit.slice(4)}">Change this on the site</button>` : `<button class="btn sm" type="button" data-at="${edit}">Change this in Admin</button>`) : '';
+  return `<div class="card stack ad"><div class="ch"><h2>School data</h2><span class="muted">${S.adAt ? 'Updated ' + esc(ago(S.adAt)) : ''}</span></div>
+    <p class="muted" style="margin:0">Everything in the school's Google Sheet, with names instead of codes. This page only shows things; change them on the site. Letters and messages show who wrote to whom, never what they said. PINs and sign-in codes are never shown.</p>
+    <div class="ad-nav">${nav}</div>
+    <div class="ad-head" style="--c:${g[1]}"><div><b>${esc(title)}</b><span>${esc(note)}</span></div><span class="ad-n">${rows.length}${rows.length !== rowsAll.length ? ' of ' + rowsAll.length : ''}</span></div>
+    <div class="row"><input type="search" data-adq value="${esc(S.adQ || '')}" placeholder="Search ${esc(title.toLowerCase())}" aria-label="Search ${esc(title)}" style="flex:1;min-width:200px"><button class="btn sm" type="button" data-act="adCsv">Download as a spreadsheet</button><button class="btn sm ghost" type="button" data-act="adReload">Refresh</button>${editBtn}</div>
+    ${rows.length ? `<div class="ad-wrap"><table class="t ad-tbl"><thead><tr>${cols.map((c, i) => `<th><button type="button" data-act="adSort" data-id="${i}" aria-label="Sort by ${esc(c[0])}">${esc(c[0])}${sc && sc.c === i ? (sc.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead><tbody>${rows.map(x => `<tr>${x.v.map((v, i) => `<td${i === 0 ? ' class="ad-first"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : empty(q ? 'Nothing matches that search.' : 'Nothing here yet.')}
+  </div>`;
+}
+function adCsv() {
+  const T = dTables(S.ad), t = T.find(x => x[0] === (S.adT || 'users')) || T[0], cols = t[4];
+  const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [cols.map(c => cell(c[0])).join(',')].concat((S.ad[t[0]] || []).map(r => cols.map(c => cell(c[1](r))).join(',')));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' }));
+  a.download = (set().name || 'School') + ' - ' + t[1] + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+
 function vAdmin() {
   const tabs = ATABS.filter(t => t[0] === 'approvals' ? (can('approve') || can('spaces')) : (!t[2] || can(t[2])));
   if (!tabs.some(t => t[0] === S.at)) S.at = 'overview';
-  const f = { spacesetup: aSpaces, overview: aOverview, approvals: aApprovals, people: aPeople, rooms: aRooms, roles: aRoles, features: aFeatures, look: aLook, news: aNews, copy: aCopy }[S.at];
+  const f = { data: aData, spacesetup: aSpaces, overview: aOverview, approvals: aApprovals, people: aPeople, rooms: aRooms, roles: aRoles, features: aFeatures, look: aLook, news: aNews, copy: aCopy }[S.at];
   return `<div class="admin"><div class="side">${tabs.map(([k, l]) => `<button type="button" data-at="${k}" aria-pressed="${S.at === k}">${esc(l)}</button>`).join('')}</div><div class="stack">${pinCard()}${f()}</div></div>`;
 }
 function pinCard() { const p = S.d.pinFor; if (!p) return ''; const msg = pinMsg(p); return `<div class="card pincard stack"><h3>One-time PIN for ${esc(p.name)}</h3><div class="pin">${esc(p.pin)}</div><p style="margin:0">Send this to ${esc(p.email)}. They sign in with their email and this PIN, then pick their own. This PIN will not show again.</p><textarea readonly rows="3" id="pinMsg">${esc(msg)}</textarea><div class="row"><button class="btn pri" type="button" data-act="copyPin">Copy message</button><a class="btn" href="mailto:${esc(p.email)}?subject=${encodeURIComponent('Your ' + set().name + ' sign-in')}&body=${encodeURIComponent(msg)}">Open in email</a><button class="btn ghost" type="button" data-act="donePin">Done</button></div></div>`; }
@@ -918,6 +981,10 @@ document.addEventListener('click', async ev => {
     case 'stAdd': { const k = t.dataset.kind, nid = Math.random().toString(36).slice(2, 10), aud = stAud(); saveStart(st => { st[k] = st[k] || []; st[k].push(k === 'faq' ? { id: nid, aud, q: '', a: '' } : k === 'links' ? { id: nid, aud, name: '', url: '', note: '' } : { id: nid, aud, text: 'New step', url: '' }); }); setTimeout(() => { const el = $(`[data-key="${nid}"] [contenteditable]`); if (el) { el.focus(); document.getSelection().selectAllChildren(el); } }, 30); break; }
     case 'stDel': { const k = t.dataset.kind; saveStart(st => { st[k] = (st[k] || []).filter(x => String(x.id) !== String(id)); }); break; }
     case 'stItemAud': { const k = t.dataset.kind; saveStart(st => { const x = stItem(st, k + ':' + id); if (x) x.aud = t.dataset.a; }); break; }
+    case 'adTable': S.adT = id; S.adQ = ''; render(); break;
+    case 'adSort': { const c = +id, cur = S.adSort; S.adSort = { k: S.adT || 'users', c, dir: cur && cur.k === (S.adT || 'users') && cur.c === c ? -cur.dir : 1 }; render(); break; }
+    case 'adReload': S.ad = null; S.adErr = ''; loadAdminData(); render(); break;
+    case 'adCsv': adCsv(); break;
     case 'react': act('react', { id, r: t.dataset.r }); break;
     case 'approve': act('approvePost', { id }, 'Approved'); break;
     case 'approveAll': act('approvePost', { ids: S.d.posts.filter(p => p.status === 'pending').map(p => p.id) }, 'All approved'); break;
@@ -1004,6 +1071,7 @@ document.addEventListener('change', ev => {
 document.addEventListener('input', ev => {
   const t = ev.target;
   if (t.matches('[data-note]')) savePrefs({ note: t.value }, true);
+  if (t.matches('[data-adq]')) { S.adQ = t.value; const pos = t.selectionStart; render(); const n = $('[data-adq]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
   if (t.matches('[data-fq]')) { S.fq = t.value; const pos = t.selectionStart; render(); const n = $('[data-fq]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
   if (t.matches('[data-pq]')) { pq = t.value; const pos = t.selectionStart; render(); const n = $('[data-pq]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
 });

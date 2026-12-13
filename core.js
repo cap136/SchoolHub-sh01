@@ -6,7 +6,7 @@
    so the sample site and the real school behave the same way.
    ===================================================================== */
 
-var SH_VERSION = '1.4';
+var SH_VERSION = '1.5';
 
 /* Sheet tabs and their columns. Columns in SH_JSON hold lists or settings as text. */
 var SH_COLS = {
@@ -377,6 +377,30 @@ function shHandle(db, b, H) {
     }
 
     case 'savePrefs': me.prefs = b.prefs && typeof b.prefs === 'object' ? b.prefs : {}; shTouch_(db, 'users'); break;
+
+    /* Admin → School data: every tab as a readable list. Never sends PINs, sign-in codes,
+       or what people wrote in letters and messages. */
+    case 'adminData': {
+      if (!shCan(db, me, 'settings')) return shErr_('Only admins can see school data.');
+      var pick = function (list, keys) { return (list || []).map(function (x) { var o = {}; keys.forEach(function (k) { o[k] = x[k]; }); return o; }); };
+      return { ok: true, data: {
+        users: (db.users || []).map(function (u) { return { id: u.id, name: u.name, email: u.email, role: u.role, rooms: u.rooms || [], status: u.status, joined: u.joined, last: u.last, child: u.child, note: u.note, title: (u.page || {}).title || '', mustChange: shTrue_(u.mustChange), locked: Number(u.lockUntil || 0) > now }; }),
+        rooms: pick(db.rooms, ['id', 'name', 'grade', 'color', 'ord']),
+        posts: (db.posts || []).map(function (x) { return { id: x.id, uid: x.uid, aud: x.aud, room: x.room, grp: x.grp, title: x.title, text: shStr_(x.text, 300), photo: !!x.photo, ts: x.ts, status: x.status, pinned: shTrue_(x.pinned) }; }),
+        comments: pick(db.comments, ['id', 'pid', 'uid', 'text', 'ts']),
+        reacts: pick(db.reacts, ['id', 'pid', 'uid', 'r']),
+        letters: pick(db.letters, ['id', 'from', 'to', 'ts', 'shout']),
+        msgs: pick(db.msgs, ['id', 'from', 'to', 'ts', 'read']),
+        events: pick(db.events, ['id', 'title', 'date', 'time', 'end', 'where', 'aud', 'room', 'uid']),
+        news: pick(db.news, ['id', 'title', 'text', 'aud', 'ts', 'until', 'uid']),
+        tools: pick(db.tools, ['id', 'name', 'url', 'cat', 'desc', 'roles', 'ord', 'hidden', 'signin']),
+        groups: pick(db.groups, ['id', 'name', 'desc', 'members', 'owner', 'ts']),
+        spaces: pick(db.spaces, ['id', 'name', 'color', 'ord', 'notes']),
+        bookings: pick(db.bookings, ['id', 'sid', 'title', 'grp', 'uid', 'date', 'endDate', 'time', 'endTime', 'freq', 'until', 'desc', 'spots', 'status', 'ts', 'note']),
+        pageedits: pick(db.pageedits, ['id', 'ts', 'uid']),
+        pagepics: pick(db.pagepics, ['id', 'ts'])
+      } };
+    }
 
     case 'savePage': {
       if (!staff) return shErr_('Only staff have pages.');
