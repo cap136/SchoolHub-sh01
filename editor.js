@@ -813,7 +813,7 @@ function panelDraw(){
  panel.hidden=false;const b=panel.querySelector(".pe-pb");const it=sel.kind==="item"?itemOf(sel.id):null;
  const title=panel.querySelector(".pe-ph2 span");
  const sw=(key,cur,none)=>`<div class="pe-row">${none?`<button type="button" class="pe-sw none" data-c="${key}" data-v="" title="None" aria-label="None" aria-pressed="${!cur||cur==="none"}"></button>`:""}${PAL.map(c=>`<button type="button" class="pe-sw" style="background:${c}" data-c="${key}" data-v="${c}" title="${c}" aria-label="Color ${c}" aria-pressed="${(cur||"").toLowerCase()===c}"></button>`).join("")}<label class="pe-any">Any color <input type="color" data-ca="${key}" value="${/^#[0-9a-f]{6}$/i.test(cur||"")?cur:"#ff4fa3"}"></label></div>`;
- const sl=(key,lab,min,max,step,val,unit)=>`<label class="pe-sl">${lab}<input type="range" data-s="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><output>${Math.round(val*100)/100}${unit||""}</output></label>`;
+ const sl=(key,lab,min,max,step,val,unit)=>{const L=`<label class="pe-sl"${key==="fs"?' style="flex:1;min-width:0"':""}>${lab}<input type="range" data-s="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><output>${Math.round(val*100)/100}${unit||""}</output></label>`;if(key!=="fs")return L;const B=(d,t,a)=>`<button type="button" data-step="${d}" data-for="${key}" aria-label="${a}" title="${a}" style="flex:none;width:38px;height:38px;border:2px solid #13201f;border-radius:10px;background:#fff;color:#13201f;font:900 22px/1 Nunito,system-ui,sans-serif;cursor:pointer;padding:0">${t}</button>`;return `<div class="pe-slrow" style="display:flex;align-items:flex-end;gap:6px">${B(-1,"&minus;","Smaller text")}${L}${B(1,"+","Bigger text")}</div>`};
  const btn=(t,v,lab,icon,pressed,cls)=>`<button type="button" class="pe-b${cls?" "+cls:""}" data-t="${t}"${v!=null?` data-v="${v}"`:""}${pressed!=null?` aria-pressed="${!!pressed}"`:""}>${icon||""}${lab}</button>`;
  let h="";
  if(it&&it.k==="pic"){
@@ -861,6 +861,7 @@ function panelDraw(){
 }
 function panelSync(){if(panel.hidden||!sel)return;const it=sel.kind==="item"&&itemOf(sel.id);if(!it)return;const z=panel.querySelector('[data-s="z"]');if(z){z.value=it.z||1;z.nextElementSibling.textContent=(Math.round((it.z||1)*100)/100)+"x"}}
 panel.addEventListener("click",e=>{
+ const stp=e.target.closest("[data-step]");if(stp){const inp=panel.querySelector(`input[data-s="${stp.dataset.for}"]`);if(inp){const v=Math.min(+inp.max,Math.max(+inp.min,(+inp.value)+(+stp.dataset.step)*(+inp.step||1)));inp.value=v;inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}))}return}
  const pp=e.target.closest("[data-pp]");if(pp){if(pp.dataset.pp==="min"){PP.small=!PP.small}else{PP.open=false}lsSet(LS+"-panel",PP);panelDraw();return}
  const c=e.target.closest("[data-c]");if(c){setColor(c.dataset.c,c.dataset.v||(c.dataset.c==="bg"||c.dataset.c==="f"?"none":null));return}
 });
