@@ -11,6 +11,13 @@
 <script src="config.js?v=1"></script>
 <script src="core.js?v=8"></script>
 <script src="demo.js?v=6"></script>
+<script id="enter-newline">/* Enter makes a new line in editable text; tap off or Esc still finishes and saves (Dec 14 2026) */
+(function(){if(window.__enterNL)return;window.__enterNL=1;
+window.addEventListener("keydown",function(e){if(e.key!=="Enter"||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;var t=e.target;if(!t||!t.isContentEditable)return;if(t.closest&&t.closest("[data-lid],[data-enter-keep]"))return;e.stopImmediatePropagation();e.preventDefault();var h=t.closest("[contenteditable]")||t;if(!/pre/.test(getComputedStyle(h).whiteSpace))h.style.whiteSpace="pre-wrap";try{document.execCommand("insertLineBreak")}catch(x){}},true);
+var q=0;function mark(){q=0;var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null),n;while(n=w.nextNode()){var p=n.parentElement;if(!p||p.dataset.nlDone||/^(SCRIPT|STYLE|TEXTAREA|PRE|CODE|OPTION)$/.test(p.tagName))continue;if(/\S[ \t]*\n\s*\S/.test(n.nodeValue)&&/normal|nowrap/.test(getComputedStyle(p).whiteSpace)){p.style.whiteSpace="pre-line";p.dataset.nlDone="1"}}}
+function soon(){if(!q)q=requestAnimationFrame(mark)}
+function start(){soon();new MutationObserver(soon).observe(document.body,{childList:true,subtree:true,characterData:true})}
+if(document.body)start();else document.addEventListener("DOMContentLoaded",start)})();</script>
 </head>
 <body>
 <div class="demo hide" id="demoBar"></div>
